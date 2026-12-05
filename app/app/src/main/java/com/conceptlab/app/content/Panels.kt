@@ -125,7 +125,7 @@ fun LivePanel(
             Button(size = ButtonDefaults.Max, onClick = { send(Event.Back) }) { Text("Library", fontSize = 38.sp) }
         }
         when (val s = ui.live) {
-            is LiveState.Working -> Caption("Claude is designing \"${s.topic}\". This takes about half a minute.")
+            is LiveState.Working -> Caption("Claude is designing \"${s.topic}\". This can take up to two minutes.")
             is LiveState.Failed -> Caption(s.message, Problem)
             LiveState.Idle -> Caption("No key? Open a sample Claude made earlier with this same screen:")
         }

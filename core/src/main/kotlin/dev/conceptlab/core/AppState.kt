@@ -57,7 +57,8 @@ object Reducer {
         }
         Event.ShowLive -> s.copy(screen = Screen.LIVE, live = LiveState.Idle)
         is Event.LiveStarted -> s.copy(live = LiveState.Working(e.topic))
-        is Event.LiveSucceeded -> UiState(screen = Screen.VIEWER, scene = e.scene)
-        is Event.LiveFailed -> s.copy(live = LiveState.Failed(e.message))
+        // A result that arrives after the user left the live screen is dropped, never shown over what they are doing now.
+        is Event.LiveSucceeded -> if (s.live is LiveState.Working) UiState(screen = Screen.VIEWER, scene = e.scene) else s
+        is Event.LiveFailed -> if (s.live is LiveState.Working) s.copy(live = LiveState.Failed(e.message)) else s
     }
 }

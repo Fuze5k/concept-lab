@@ -86,4 +86,18 @@ class LiveAndStateTest {
         assertEquals(0, s.step)
         assertFailsWith<IllegalArgumentException> { Reducer.reduce(s, Event.SelectPart("not_a_part")) }
     }
+
+    // Risk: a slow model answer lands after the user went back to the library and yanks them into a viewer they did not ask for.
+    @Test
+    fun lateLiveResultIsDroppedAfterLeavingTheLiveScreen() {
+        var s = Reducer.reduce(UiState(), Event.ShowLive)
+        s = Reducer.reduce(s, Event.LiveStarted("zipper"))
+        s = Reducer.reduce(s, Event.Back)
+        assertEquals(Screen.LIBRARY, s.screen)
+        assertEquals(s, Reducer.reduce(s, Event.LiveSucceeded(scene)))
+        assertEquals(s, Reducer.reduce(s, Event.LiveFailed("late")))
+        var w = Reducer.reduce(Reducer.reduce(UiState(), Event.ShowLive), Event.LiveStarted("zipper"))
+        w = Reducer.reduce(w, Event.LiveSucceeded(scene))
+        assertEquals(Screen.VIEWER, w.screen)
+    }
 }
