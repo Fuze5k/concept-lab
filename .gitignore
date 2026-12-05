@@ -5,3 +5,6 @@ core/.kotlin/
 *.apk
 local.properties
 .env
+app/.gradle/
+app/app/build/
+app/build/
