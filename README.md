@@ -6,9 +6,10 @@ through how it works, pull parts out, and read what each one does.
 
 Built for the PICO Space Program "Build with AI" competition (Android track, Kotlin PICO Spatial SDK).
 
-**Status: work in progress.** The scene format, validator, the six bundled explainers, the model client and the app state logic
-exist and are tested. The spatial app (panels and 3D renderer on the PICO Spatial SDK) is the next stage; see STATUS in the
-earn repository notes. Nothing here has been run on the PICO emulator yet.
+**Status:** the app builds, installs and runs on the PICO emulator (6.3.0). Library, step viewer, part cards and the live
+"Ask anything" screen are checked there; evidence screenshots are in `evidence/` of the notes repository and in the demo video.
+Pinching a 3D part with a hand is wired (`detectSpatialTapGesture`) but only the on-panel part chips could be driven on the
+emulator; there was no headset.
 
 ## How it works
 
@@ -33,6 +34,29 @@ once with the exact list of problems; a second failure is shown as an error and 
 
 Live mode calls the Anthropic Messages API directly from the device with a key the user pastes into the app. The key stays in
 memory and is never written to a file or a log. The bundled explainers need no key.
+
+## Build, install, run (PICO emulator)
+
+You need the PICO Spatial SDK toolchain (`@picoxr/pico-cli`, PICO emulator 6.x), Android SDK platform 35 and JDK 17+.
+
+```bash
+cd app && ./gradlew :app:assembleDebug        # app/app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/app/build/outputs/apk/debug/app-debug.apk
+adb shell monkey -p com.conceptlab.app -c android.intent.category.LAUNCHER 1
+```
+
+`tools/run-emulator.sh` does the three steps and saves a spatial screenshot. The release APK is attached to the GitHub release.
+
+## Try it (testing instructions for judges)
+
+1. Launch Concept Lab. A window opens with the library and a slowly turning 3D model.
+2. Press any explainer (for example "How a heat pump warms a house"). Use Next / Back to step through; parts that matter in a
+   step stay lit, the rest dim, and dots show what flows where.
+3. Press a "Look at" chip (or pinch the part on a headset) to read what the part does.
+4. Library > "Ask anything": the three "How a ... works" sample buttons open scenes Claude generated earlier, no key needed.
+5. To generate a new one, type a topic, paste an Anthropic API key into the second field and press "Build it". It takes 45 s to
+   about 2.5 minutes. The key is held in memory only: it is not saved, logged or sent anywhere except `api.anthropic.com`.
+   A reply that breaks the format rules is sent back once with the exact problems and never drawn if it still fails.
 
 ## Build and test the core
 
