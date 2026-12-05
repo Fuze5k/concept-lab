@@ -43,7 +43,7 @@ class SceneNodes(val scene: ConceptScene) {
     private var positions: Map<String, List<Double>> = StepState.positionsAt(scene, 0)
 
     init {
-        root.components.set(TransformComponent(Vector3(0f, -0.28f, 0f), Quat.identity(), Vector3(0.5f, 0.5f, 0.5f)))
+        root.components.set(TransformComponent(Vector3(0f, -0.2f, 0f), turntable(0f), Vector3(ROOT_SCALE, ROOT_SCALE, ROOT_SCALE)))
         parts.forEach { root.addChild(it.entity) }
         dots.forEach { root.addChild(it.entity) }
         apply(0, null)
@@ -68,6 +68,7 @@ class SceneNodes(val scene: ConceptScene) {
 
     /** Called every frame with elapsed seconds. */
     fun tick(t: Float) {
+        root.components.get(TransformComponent::class.java)?.quaternion = turntable(t)
         for (n in parts) {
             val tc = n.entity.components.get(TransformComponent::class.java) ?: continue
             val a = n.part.anim
@@ -150,6 +151,12 @@ class SceneNodes(val scene: ConceptScene) {
     }
 
     companion object {
+        private const val ROOT_SCALE = 0.38f
+
+        /** A slow swing of ±28° around Y with a small downward tilt, so depth reads without a hand. */
+        private fun turntable(t: Float): Quat =
+            axisQuat(Axis.X, -0.2f) * axisQuat(Axis.Y, 0.49f * sin(t * 0.35f))
+
         fun rgba(hex: String, alpha: Float): Color4 {
             val r = hex.substring(1, 3).toInt(16) / 255f
             val g = hex.substring(3, 5).toInt(16) / 255f

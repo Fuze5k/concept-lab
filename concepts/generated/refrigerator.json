@@ -1,0 +1,424 @@
+{
+    "schema": "conceptlab/1",
+    "id": "refrigerator",
+    "title": "How a refrigerator works",
+    "summary": "A refrigerator does not make cold. A loop of refrigerant picks up heat inside the cabinet and dumps it into the kitchen through coils at the back.",
+    "parts": [
+        {
+            "id": "ground",
+            "name": "Floor",
+            "shape": "box",
+            "pos": [
+                0.0,
+                0.01,
+                0.0
+            ],
+            "size": [
+                1.1,
+                0.02,
+                0.6
+            ],
+            "color": "#6b7280",
+            "info": "The kitchen floor the refrigerator stands on."
+        },
+        {
+            "id": "cabinet",
+            "name": "Insulated cabinet",
+            "shape": "box",
+            "pos": [
+                -0.25,
+                0.65,
+                0.0
+            ],
+            "size": [
+                0.52,
+                0.8,
+                0.5
+            ],
+            "color": "#e5e7eb",
+            "opacity": 0.2,
+            "info": "Thick insulated walls slow down heat leaking in from the warm kitchen, so the cooling loop has less work to do."
+        },
+        {
+            "id": "interior",
+            "name": "Cold compartment",
+            "shape": "box",
+            "pos": [
+                -0.25,
+                0.65,
+                0.0
+            ],
+            "size": [
+                0.44,
+                0.7,
+                0.4
+            ],
+            "color": "#bfdbfe",
+            "opacity": 0.2,
+            "info": "The air and food inside. Heat is removed from here, so it stays at about 4 degrees Celsius."
+        },
+        {
+            "id": "shelf",
+            "name": "Shelf",
+            "shape": "box",
+            "pos": [
+                -0.25,
+                0.45,
+                0.0
+            ],
+            "size": [
+                0.4,
+                0.01,
+                0.36
+            ],
+            "color": "#9ca3af",
+            "info": "A shelf that holds food and lets cold air move around it."
+        },
+        {
+            "id": "food_round",
+            "name": "Food (round)",
+            "shape": "sphere",
+            "pos": [
+                -0.3,
+                0.52,
+                0.0
+            ],
+            "size": [
+                0.12,
+                0.12,
+                0.12
+            ],
+            "color": "#84cc16",
+            "info": "Food stored on the shelf. Cold slows the growth of bacteria that spoil it."
+        },
+        {
+            "id": "food_box",
+            "name": "Food (container)",
+            "shape": "box",
+            "pos": [
+                -0.12,
+                0.52,
+                0.0
+            ],
+            "size": [
+                0.12,
+                0.12,
+                0.12
+            ],
+            "color": "#f59e0b",
+            "info": "A container of food. Its heat is slowly carried away by the cold air around it."
+        },
+        {
+            "id": "evaporator",
+            "name": "Evaporator coil (inside)",
+            "shape": "box",
+            "pos": [
+                -0.27,
+                0.85,
+                0.0
+            ],
+            "size": [
+                0.3,
+                0.12,
+                0.25
+            ],
+            "color": "#3b82f6",
+            "opacity": 0.7,
+            "info": "Cold liquid refrigerant boils here and soaks up heat from the air inside the cabinet. This is what cools the food."
+        },
+        {
+            "id": "compressor",
+            "name": "Compressor",
+            "shape": "cylinder",
+            "pos": [
+                0.15,
+                0.15,
+                0.0
+            ],
+            "size": [
+                0.16,
+                0.2,
+                0.16
+            ],
+            "color": "#f97316",
+            "info": "An electric pump that squeezes the refrigerant gas. Squeezing raises its pressure and makes it hotter than the kitchen air.",
+            "anim": {
+                "type": "pulse",
+                "speed": 0.8
+            }
+        },
+        {
+            "id": "condenser",
+            "name": "Condenser coil (back)",
+            "shape": "box",
+            "pos": [
+                0.45,
+                0.5,
+                0.0
+            ],
+            "size": [
+                0.12,
+                0.7,
+                0.3
+            ],
+            "color": "#e4572e",
+            "opacity": 0.7,
+            "info": "Hot gas flows through these coils on the back or bottom. It gives up its heat to the kitchen air and turns back into a liquid."
+        },
+        {
+            "id": "valve",
+            "name": "Expansion valve",
+            "shape": "cone",
+            "pos": [
+                0.1,
+                0.85,
+                0.0
+            ],
+            "size": [
+                0.1,
+                0.1,
+                0.1
+            ],
+            "color": "#22c55e",
+            "rot": [
+                0.0,
+                0.0,
+                90.0
+            ],
+            "info": "A very narrow opening that makes the liquid's pressure drop suddenly. The refrigerant becomes very cold as it expands."
+        },
+        {
+            "id": "pipe_hot1",
+            "name": "Hot gas line",
+            "shape": "box",
+            "pos": [
+                0.34,
+                0.15,
+                0.0
+            ],
+            "size": [
+                0.22,
+                0.02,
+                0.02
+            ],
+            "color": "#ef4444",
+            "info": "Pipe carrying hot, high-pressure gas from the compressor to the condenser coil."
+        },
+        {
+            "id": "pipe_hot2",
+            "name": "Warm liquid line",
+            "shape": "box",
+            "pos": [
+                0.27,
+                0.85,
+                0.0
+            ],
+            "size": [
+                0.24,
+                0.02,
+                0.02
+            ],
+            "color": "#fb923c",
+            "info": "Pipe carrying the now-liquid refrigerant, still at high pressure, from the condenser to the expansion valve."
+        },
+        {
+            "id": "pipe_cold1",
+            "name": "Cold liquid line",
+            "shape": "box",
+            "pos": [
+                -0.035,
+                0.85,
+                0.0
+            ],
+            "size": [
+                0.17,
+                0.02,
+                0.02
+            ],
+            "color": "#38bdf8",
+            "info": "Pipe carrying cold, low-pressure refrigerant from the valve into the evaporator coil."
+        },
+        {
+            "id": "pipe_ret1",
+            "name": "Return gas line",
+            "shape": "box",
+            "pos": [
+                -0.42,
+                0.5,
+                0.0
+            ],
+            "size": [
+                0.02,
+                0.7,
+                0.02
+            ],
+            "color": "#93c5fd",
+            "info": "Pipe carrying low-pressure refrigerant gas away from the evaporator, back toward the compressor."
+        },
+        {
+            "id": "pipe_ret2",
+            "name": "Return gas line",
+            "shape": "box",
+            "pos": [
+                -0.175,
+                0.15,
+                0.0
+            ],
+            "size": [
+                0.49,
+                0.02,
+                0.02
+            ],
+            "color": "#93c5fd",
+            "info": "Pipe carrying low-pressure refrigerant gas away from the evaporator, back toward the compressor."
+        }
+    ],
+    "flows": [
+        {
+            "id": "return_gas",
+            "label": "Cool gas heading to the compressor",
+            "color": "#93c5fd",
+            "points": [
+                [
+                    -0.3,
+                    0.85,
+                    0.0
+                ],
+                [
+                    -0.42,
+                    0.85,
+                    0.0
+                ],
+                [
+                    -0.42,
+                    0.15,
+                    0.0
+                ],
+                [
+                    0.07,
+                    0.15,
+                    0.0
+                ]
+            ],
+            "speed": 0.2
+        },
+        {
+            "id": "hot_gas",
+            "label": "Hot, high-pressure refrigerant",
+            "color": "#ef4444",
+            "points": [
+                [
+                    0.23,
+                    0.15,
+                    0.0
+                ],
+                [
+                    0.45,
+                    0.15,
+                    0.0
+                ],
+                [
+                    0.45,
+                    0.85,
+                    0.0
+                ],
+                [
+                    0.15,
+                    0.85,
+                    0.0
+                ]
+            ],
+            "speed": 0.2
+        },
+        {
+            "id": "cold_liquid",
+            "label": "Cold, low-pressure refrigerant",
+            "color": "#38bdf8",
+            "points": [
+                [
+                    0.05,
+                    0.85,
+                    0.0
+                ],
+                [
+                    -0.2,
+                    0.85,
+                    0.0
+                ]
+            ],
+            "speed": 0.2
+        }
+    ],
+    "steps": [
+        {
+            "title": "Cold liquid soaks up heat",
+            "text": "Inside the cabinet, very cold refrigerant flows through the evaporator coil. It is colder than the food and air, so heat flows into it and the liquid boils into a gas.",
+            "highlight": [
+                "evaporator",
+                "interior",
+                "food_round",
+                "food_box"
+            ],
+            "flows": [
+                "cold_liquid"
+            ]
+        },
+        {
+            "title": "Gas returns to the compressor",
+            "text": "The refrigerant, now a gas carrying the heat it picked up, travels down the return line to the compressor at the bottom.",
+            "highlight": [
+                "pipe_ret1",
+                "pipe_ret2"
+            ],
+            "flows": [
+                "return_gas"
+            ]
+        },
+        {
+            "title": "The compressor squeezes the gas",
+            "text": "The compressor raises the gas pressure. Squeezed gas gets hot, hotter than the kitchen air. This is where the electricity is used.",
+            "highlight": [
+                "compressor",
+                "pipe_hot1"
+            ],
+            "flows": [
+                "hot_gas"
+            ]
+        },
+        {
+            "title": "The back coil dumps heat",
+            "text": "The hot gas flows through the condenser coil. Kitchen air is cooler, so heat flows out of the refrigerant, which condenses into a liquid. This is why the back of a fridge feels warm.",
+            "highlight": [
+                "condenser",
+                "pipe_hot2"
+            ],
+            "flows": [
+                "hot_gas"
+            ]
+        },
+        {
+            "title": "The valve drops the pressure",
+            "text": "The liquid is forced through the narrow expansion valve. Its pressure falls sharply, and it becomes very cold, colder than the inside of the cabinet.",
+            "highlight": [
+                "valve",
+                "pipe_cold1"
+            ],
+            "flows": [
+                "hot_gas",
+                "cold_liquid"
+            ]
+        },
+        {
+            "title": "One loop, heat moved out",
+            "text": "The same refrigerant circles again and again. A refrigerator moves heat from inside to outside. A thermostat switches the compressor on and off to hold the temperature.",
+            "highlight": [
+                "cabinet"
+            ],
+            "flows": [
+                "return_gas",
+                "hot_gas",
+                "cold_liquid"
+            ]
+        }
+    ]
+}
