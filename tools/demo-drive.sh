@@ -12,7 +12,7 @@ mark() { echo "$(( $(date +%s) - t0 )) $*" >> "$log"; }
 adb shell am force-stop com.conceptlab.app
 adb shell monkey -p com.conceptlab.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 10
-"$P" capture record start --session demo -o "$out" -t 600 >/dev/null 2>&1
+"$P" capture record start --session "${SESSION:-demo}" -o "$out" -t 600 >/dev/null 2>&1
 t0=$(date +%s)
 mark library; sleep 7
 act --text "How a heat pump warms a house" --action click >/dev/null; mark heatpump-open; sleep 6
@@ -22,6 +22,7 @@ for i in 2 3 4 5; do
   sleep 4
 done
 act --text "Library" --action click >/dev/null; mark library2; sleep 3
+if [ "${STAGE:-all}" = tour ]; then mark end; "$P" capture record stop --session "${SESSION:-demo}" >/dev/null 2>&1; echo finished >> "$log"; exit 0; fi
 act --text "Ask anything: Claude builds a new one" --action click >/dev/null; mark live-open; sleep 3
 act --text "How does a zipper work?" --role EditText --action set_text --arguments '{"ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE":"How a zipper works"}' >/dev/null; mark topic-typed; sleep 2
 secret run anthropic-api-key=KEY -- bash -c "'$P' interact act --package com.conceptlab.app --text 'Anthropic API key (memory only)' --role EditText --action set_text --arguments \"{\\\"ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE\\\":\\\"\$KEY\\\"}\" --format json >/dev/null 2>&1"; mark key-typed; sleep 3
@@ -33,5 +34,5 @@ done
 sleep 8
 for i in 2 3; do act --text "Next" --action click >/dev/null; mark "live-step$i"; sleep 7; done
 mark end
-"$P" capture record stop --session demo >/dev/null 2>&1
+"$P" capture record stop --session "${SESSION:-demo}" >/dev/null 2>&1
 echo finished >> "$log"

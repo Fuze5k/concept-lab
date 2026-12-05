@@ -46,8 +46,8 @@ fun LibraryPanel(modifier: Modifier, library: List<ConceptScene>, samples: List<
         Heading("Concept Lab")
         Body("Take a thing apart in the room and watch how it works.")
         Caption("Pick one. Step through it. Pinch a part to learn what it does.")
-        library.forEach { c -> Button(size = ButtonDefaults.Max, onClick = { send(Event.Open(c)) }) { Text(c.title, fontSize = 34.sp) } }
-        Button(size = ButtonDefaults.Max, onClick = { send(Event.ShowLive) }) { Text("Ask anything: Claude builds a new one", fontSize = 38.sp, fontWeight = FontWeight.SemiBold) }
+        library.forEach { c -> Button(size = ButtonDefaults.Max, onClick = { send(Event.Open(c)) }) { Text(c.title, fontSize = 25.sp, maxLines = 1) } }
+        Button(size = ButtonDefaults.Max, onClick = { send(Event.ShowLive) }) { Text("Ask anything: Claude builds a new one", fontSize = 25.sp, maxLines = 1, fontWeight = FontWeight.SemiBold) }
     }
 }
 
