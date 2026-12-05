@@ -149,7 +149,11 @@ class AnthropicClient(
             val blocks = (root["content"] as? JsonArray) ?: throw ModelException("The model answer has no content.")
             val text = blocks.filterIsInstance<JsonObject>().filter { it["type"]?.jsonPrimitive?.content == "text" }
                 .joinToString("") { it["text"]?.jsonPrimitive?.content.orEmpty() }
-            if (text.isBlank()) throw ModelException("The model answer was empty.")
+            if (text.isBlank()) {
+                val stop = root["stop_reason"]?.jsonPrimitive?.content ?: "unknown"
+                val types = blocks.filterIsInstance<JsonObject>().joinToString(",") { it["type"]?.jsonPrimitive?.content ?: "?" }
+                throw ModelException("The model answer was empty (stop_reason=$stop, blocks=[$types]).")
+            }
             return text
         }
 

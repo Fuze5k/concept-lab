@@ -18,3 +18,12 @@ tasks.test {
     systemProperty("conceptlab.root", rootDir.parentFile.absolutePath)
     testLogging { events("failed"); showStandardStreams = false }
 }
+
+tasks.register<JavaExec>("liveSmoke") {
+    group = "verification"
+    description = "Generates scenes with the real model. Needs ANTHROPIC_API_KEY. Usage: gradle liveSmoke -Ptopic='a;b'"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dev.conceptlab.core.LiveSmokeKt")
+    systemProperty("conceptlab.root", rootDir.parentFile.absolutePath)
+    args = (project.findProperty("topic") as String? ?: "how a refrigerator works").split(";")
+}
