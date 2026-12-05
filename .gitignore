@@ -1,0 +1,7 @@
+previews/
+core/build/
+core/.gradle/
+core/.kotlin/
+*.apk
+local.properties
+.env
