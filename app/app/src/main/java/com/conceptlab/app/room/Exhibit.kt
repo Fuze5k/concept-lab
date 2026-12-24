@@ -11,6 +11,9 @@ interface Exhibit {
 
     /** The question on its label. */
     val question: String
+
+    /** A second, smaller line on the label. */
+    val note: String? get() = null
     val root: Entity
 
     /** Size on stage, as a factor on its own metres. */

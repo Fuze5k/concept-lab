@@ -24,7 +24,7 @@ import kotlin.math.hypot
  * The table in the room and the things on it. In the library they stand side by side as small models; the one that is picked grows to
  * its full size in the middle while the others go. Main thread only.
  */
-class Room(private val shop: Workshop) {
+class Room(val shop: Workshop) {
     val root = Entity().named("room")
 
     /** A thing with its place on the table. */
@@ -69,17 +69,32 @@ class Room(private val shop: Workshop) {
         root.addChild(rim)
     }
 
+    /** The little plates in front of the things, one for each place. */
+    var labels: List<Entity> = emptyList()
+
     fun add(e: Exhibit) {
         val s = Slot(e)
         s.holder.addChild(e.root)
         shop.touchable(s.pick, Vector3(0.80f, 0.46f, 0.30f), Vector3(0f, 0.23f, 0f), hover = false)
         s.holder.addChild(s.pick)
         root.addChild(s.holder)
-        slots.add(s)
-        slots.forEachIndexed { i, x -> x.home = V3(spot(i), 0f, 0.02f) }
+        // the dome for new questions always stands last
+        slots.add(if (slots.lastOrNull()?.exhibit?.id == ASK) slots.size - 1 else slots.size, s)
+        range()
         s.at = s.home
         settle(0f)
     }
+
+    fun remove(e: Exhibit) {
+        val s = slots.firstOrNull { it.exhibit === e } ?: return
+        if (shown === e) open(null)
+        slots.remove(s)
+        e.close()
+        s.holder.destroy(true)
+        range()
+    }
+
+    private fun range() = slots.forEachIndexed { i, x -> x.home = V3(spot(i), 0f, 0.0f) }
 
     /** Where the [i]th thing stands in the library, from the middle of the table. */
     fun spot(i: Int) = (i - (slots.size - 1) / 2f) * minOf(0.30f, 1.24f / slots.size)
@@ -131,6 +146,11 @@ class Room(private val shop: Workshop) {
             s.pick.enabled = shown == null
             s.holder.place(Pose(s.at, scale = V3(s.scale, s.scale, s.scale)))
         }
+        labels.forEachIndexed { i, l ->
+            val s = slots.getOrNull(i)
+            l.enabled = s != null && shown == null && s.scale > 0.24f
+            if (s != null) l.place(Pose(V3(s.at.x, 0.030f, 0.150f), Q.x(-38f)))
+        }
     }
 
     /** While something shines the room and the lamp step back. */
@@ -161,6 +181,7 @@ class Room(private val shop: Workshop) {
         const val TABLE_Y = 1.26f
         const val TABLE_Z = -1.0f
         const val SMALL = 0.30f
+        const val ASK = "ask"
         private const val KEY_LIGHT = 1500f
         private const val RIM_LIGHT = 420f
     }

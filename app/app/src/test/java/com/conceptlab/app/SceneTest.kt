@@ -1,7 +1,9 @@
 package com.conceptlab.app
 
+import dev.conceptlab.core.AnthropicClient
 import dev.conceptlab.core.ChatMessage
 import dev.conceptlab.core.ModelClient
+import dev.conceptlab.core.ModelException
 import dev.conceptlab.core.scene.Made
 import dev.conceptlab.core.scene.SceneCheck
 import dev.conceptlab.core.scene.SceneMaker
@@ -189,6 +191,46 @@ class SceneTest {
             val seen = List(1500) { p.advance(0.016f); p.state.u }
             assertTrue(seen.any { abs(it - from) < 0.01f } && seen.any { abs(it - to) < 0.01f }, "step $step")
         }
+    }
+
+    /** A server that answers once, on this machine. */
+    private fun served(status: Int, body: String, ask: (AnthropicClient) -> Unit): String {
+        var got = ""
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val answering = kotlin.concurrent.thread {
+                server.accept().use { c ->
+                    val input = c.getInputStream().bufferedReader()
+                    val head = generateSequence { input.readLine().takeIf { it.isNotEmpty() } }.toList()
+                    val size = head.first { it.startsWith("content-length", true) }.substringAfter(':').trim().toInt()
+                    val text = CharArray(size).also { var n = 0; while (n < size) n += input.read(it, n, size - n) }
+                    got = head.first { it.startsWith("x-api-key", true) }.substringAfter(':').trim() + "\n" + String(text)
+                    c.getOutputStream().run { write("HTTP/1.1 $status X\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n$body".toByteArray()); flush() }
+                }
+            }
+            ask(AnthropicClient("k", endpoint = "http://127.0.0.1:${server.localPort}/"))
+            answering.join()
+        }
+        return got
+    }
+
+    private fun stream(vararg text: String, stop: String? = "end_turn") = buildString {
+        append("event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\"}}\n\nevent: ping\ndata: {\"type\":\"ping\"}\n\n")
+        append("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"zzz\"}}\n\n")
+        for (t in text) append("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"$t\"}}\n\n")
+        if (stop != null) append("event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"$stop\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+    }
+
+    // Risk: thinking read as an answer, or half an answer taken for a whole one.
+    @Test
+    fun theStreamIsReadToItsEnd() {
+        val request = served(200, stream("{\\\"a\\\":", "1}")) { assertEquals("{\"a\":1}", it.complete("s", listOf(ChatMessage("user", "Topic: x")))) }
+        assertTrue(request.startsWith("k\n") && "claude-sonnet-5-6" in request && "\"stream\":true" in request && "\"effort\":\"high\"" in request, request)
+        fun why(status: Int, body: String): String { var m = ""; served(status, body) { m = try { it.complete("s", emptyList()) } catch (e: ModelException) { "failed: ${e.message}" } }; return m }
+        assertTrue("too long" in why(200, stream("{", stop = "max_tokens")))
+        assertTrue("broke" in why(200, stream("{", stop = null)))
+        assertTrue("would not" in why(200, stream(stop = "refusal")))
+        assertTrue("rejected" in why(401, "{\"error\":{\"message\":\"invalid x-api-key\"}}"))
+        assertTrue("busy" in why(529, "overloaded"))
     }
 
     private class Scripted(private vararg val replies: String) : ModelClient {

@@ -20,7 +20,7 @@ import dev.conceptlab.core.shape.Finish
 import dev.conceptlab.core.shape.V3
 
 /** The four-stroke engine: the player turns the wheel by hand or picks a stroke on the dial. */
-class EngineExhibit(private val shop: Workshop) : Exhibit {
+class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit {
     val machine = EngineMachine()
     override val id = "engine"
     override val question = "How does an engine turn fire into motion?"
@@ -46,10 +46,10 @@ class EngineExhibit(private val shop: Workshop) : Exhibit {
     init {
         root.addChild(body)
         body.place(Vector3(0f, EngineShapes.AXIS_Y, EngineShapes.AXIS_Z))
-        movers = shop.assemble(EngineShapes.parts(), body)
+        movers = shop.assemble(kit.parts, body)
         for (s in Stroke.entries) {
             val e = Entity().named("dial_${s.name.lowercase()}")
-            e.addChild(shop.part("quarter_${s.ordinal}", EngineShapes.quarter(s), quarters[s.ordinal]))
+            e.addChild(shop.part("quarter_${s.ordinal}", kit.quarters[s.ordinal], quarters[s.ordinal]))
             val x = if (s.ordinal < 2) 0.024f else -0.024f
             val y = if (s == Stroke.INTAKE || s == Stroke.EXHAUST) 0.024f else -0.024f
             val at = EngineShapes.DIAL.at(V3(x, y, 0.004f))
@@ -60,10 +60,10 @@ class EngineExhibit(private val shop: Workshop) : Exhibit {
         shop.touchable(touch, Vector3(0.31f, 0.44f, 0.10f), Vector3(0f, 0.13f, -0.085f))
         body.addChild(touch)
 
-        column.components.set(ModelComponent(shop.mesh(EngineShapes.column(), "gas_column"), gas))
+        column.components.set(ModelComponent(shop.mesh(kit.column, "gas_column"), gas))
         body.addChild(column)
-        body.addChild(Entity().named("gas_gable").also { it.components.set(ModelComponent(shop.mesh(EngineShapes.gable(), "gas_gable"), gas)) })
-        val ball = shop.mesh(EngineShapes.molecule(), "molecule")
+        body.addChild(Entity().named("gas_gable").also { it.components.set(ModelComponent(shop.mesh(kit.gable, "gas_gable"), gas)) })
+        val ball = shop.mesh(kit.molecule, "molecule")
         for (e in molecules) { shop.dress(e, ball, inside, shadow = false); body.addChild(e) }
         body.addChild(blaze.first)
         body.addChild(flash.first)

@@ -37,8 +37,7 @@ class SceneKit(val model: SceneModel) {
     /** How tall and wide it stands, in metres. */
     val height: Float
     val width: Float
-    /** How far to the side it stands on the wood. */
-    val foot: Float
+    val stand: Mesh
 
     init {
         val poses = model.poses(model.start())
@@ -50,7 +49,7 @@ class SceneKit(val model: SceneModel) {
         }
         height = high
         width = 2 * wide
-        foot = low
+        stand = Furniture.slab(maxOf(0.34f, 2 * low + 0.07f, width * 0.78f), 0.25f, 0.11f, SceneExhibit.SLAB, 0.0045f).moved(V3(0f, SceneExhibit.SLAB, 0f))
     }
 }
 
@@ -60,6 +59,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private val scene = model.scene
     val player = ScenePlayer(model)
     override val question = scene.question
+    override val note = "Built by Claude"
     override val root = Entity().named("exhibit_$id")
     override val size = min(1.1f, min(0.50f / (kit.height + SLAB), 0.66f / max(kit.width, 0.40f)))
     private val body = Entity().named("scene_body")
@@ -67,13 +67,13 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     /** What a part wears: plain, and when a step names it, shining or as glass. */
     private inner class Coats(p: ScenePart) {
         val named = scene.steps.any { p.id in it.look }
-        val plain = if (named) shop.own(p.finish.finish, paint(p)) else common(p)
-        val glass = if (scene.steps.any { p.id in it.glass }) shop.own(Finish.GLASS, p.rgb) else null
+        val plain = if (named) own(p.finish.finish, paint(p)) else common(p)
+        val glass = if (scene.steps.any { p.id in it.glass }) own(Finish.GLASS, p.rgb) else null
         val light = Workshop.colour(p.rgb)
     }
 
     private val shared = HashMap<Pair<Finish, Int>, PhysicallyBasedMaterial>()
-    private fun common(p: ScenePart) = p.finish.finish.let { f -> if (p.rgb == f.rgb) shop.of(f) else shared.getOrPut(f to p.rgb) { shop.own(f, paint(p)) } }
+    private fun common(p: ScenePart) = p.finish.finish.let { f -> if (p.rgb == f.rgb) shop.of(f) else shared.getOrPut(f to p.rgb) { own(f, paint(p)) } }
 
     /** Models like deep colours; in a room they would be black. */
     private fun paint(p: ScenePart): Int {
@@ -81,6 +81,10 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         val k = if (p.finish.finish.metal) 1f else (175f / ch.max().coerceAtLeast(1)).coerceIn(1f, 1.6f)
         return ch.fold(0) { all, c -> (all shl 8) or (c * k).toInt().coerceAtMost(255) }
     }
+
+    private val mine = ArrayList<PhysicallyBasedMaterial>()
+    private fun own(f: Finish, rgb: Int = f.rgb) = shop.own(f, rgb).also { mine.add(it) }
+    override fun close() { super.close(); shop.release(mine) }
 
     private val coats = scene.parts.associate { it.id to Coats(it) }
     private val things = arrayOfNulls<Entity>(model.items.size)
@@ -99,14 +103,14 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private var stays = 0f
 
     init {
-        root.addChild(shop.part("slab", Furniture.slab(maxOf(0.34f, 2 * kit.foot + 0.07f, kit.width * 0.78f), 0.25f, 0.11f, SLAB, 0.0045f).moved(V3(0f, SLAB, 0f)), Finish.WOOD))
+        root.addChild(shop.part("slab", kit.stand, Finish.WOOD))
         root.addChild(body)
         body.place(Vector3(0f, SLAB, 0f))
         // behind everything: a place to take hold of that is not a part
         val behind = Entity().named("scene_touch")
         shop.touchable(behind, Vector3(max(0.5f, kit.width), max(0.3f, kit.height), 0.02f), Vector3(0f, max(0.3f, kit.height) / 2, -0.13f))
         body.addChild(behind)
-        val cut = kit.meshes.mapValues { (id, m) -> model.byId.getValue(id).finish.finish.let { f -> shop.mesh(m, id, shop.tileOf(f)) } }
+        val cut = kit.meshes.mapValues { (id, m) -> model.byId.getValue(id).finish.finish.let { f -> shop.mesh(m, id, Workshop.tileOf(f)) } }
         for (i in model.items) {
             val p = i.part
             if (p.shape is Form.Chain) continue
@@ -131,7 +135,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         val bead = shop.mesh(Shapes.turned(Shapes.arc(0f, 0f, 0.0048f, -90f, 90f, 8), steps = 12), "bead")
         flows = scene.flows.map { f ->
             val rgb = f.color.drop(1).toInt(16)
-            val coat = shop.own(Finish.LIGHT, rgb).also { it.setEmissiveColor(Workshop.colour(rgb).let { c -> Color4(c.red * 1.5f, c.green * 1.5f, c.blue * 1.5f, 1f) }) }
+            val coat = own(Finish.LIGHT, rgb).also { it.setEmissiveColor(Workshop.colour(rgb).let { c -> Color4(c.red * 1.5f, c.green * 1.5f, c.blue * 1.5f, 1f) }) }
             val path = f.path.map { V3(it[0], it[1], it[2]) * 0.001f }
             Beads(f.id, path, f.seconds, List(f.beads) { Entity().named("bead").also { shop.dress(it, bead, coat, shadow = false); body.addChild(it) } }, path.zipWithNext().sumOf { (a, b) -> (b - a).length().toDouble() }.toFloat())
         }
@@ -220,6 +224,8 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     companion object {
         /** Its wooden stand, in metres. */
         const val SLAB = 0.030f
+
+        fun meshes(kit: SceneKit): List<Pair<Mesh, Float>> = kit.meshes.map { (id, m) -> m to Workshop.tileOf(kit.model.byId.getValue(id).finish.finish) } + kit.links.values.flatten().map { it to Workshop.TILE } + (kit.stand to Workshop.tileOf(Finish.WOOD))
         private const val TALK = 7f
     }
 }

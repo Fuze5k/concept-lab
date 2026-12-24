@@ -18,6 +18,7 @@ import dev.conceptlab.core.lock.LockShapes
 import dev.conceptlab.core.lock.LockSound
 import dev.conceptlab.core.lock.Phase
 import dev.conceptlab.core.shape.Finish
+import dev.conceptlab.core.shape.Mesh
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
@@ -27,7 +28,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /** The lock: builds every entity once, then [tick] copies the machine's state onto them. Main thread only. */
-class LockExhibit(private val shop: Workshop) : Exhibit {
+class LockExhibit(private val shop: Workshop, cut: Map<String, Mesh>) : Exhibit {
     val machine = LockMachine()
     override val id = "lock"
     override val question = "How does a lock know its key?"
@@ -43,14 +44,14 @@ class LockExhibit(private val shop: Workshop) : Exhibit {
     private val springs = List(5) { Entity().named("spring_$it") }
     private val keys = KeyId.entries.associateWith { Entity().named("key_${it.name.lowercase()}") }
     private val keyOf = keys.entries.associate { (k, e) -> e.id to k }
-    private val bolt = shop.part("bolt", LockShapes.bolt(), Finish.STEEL)
+    private val bolt = shop.part("bolt", cut.getValue("bolt"), Finish.STEEL)
     private val door = Entity().named("door")
     private val stone = shop.own(Finish.ENAMEL, 0xE0152F)
-    private val stoneEntity = shop.part("stone", LockShapes.stone(), stone)
+    private val stoneEntity = shop.part("stone", cut.getValue("stone"), stone)
     private val inside = PointLightComponent(Color4(1f, 0.70f, 0.42f, 1f), 0f, 0.5f)
 
     private val edgeLight = shop.own(Finish.LIGHT)
-    private val edge = shop.part("edge_light", LockShapes.filament(), edgeLight)
+    private val edge = shop.part("edge_light", cut.getValue("edge_light"), edgeLight)
     private val halo = shop.glow(true)
     private val spark = shop.glow(false)
     private val shine = shop.glow(false)
@@ -61,28 +62,27 @@ class LockExhibit(private val shop: Workshop) : Exhibit {
     init {
         root.addChild(body)
         body.place(Vector3(0f, -LockShapes.PLATE_BOTTOM, 0f))
-        for ((name, mesh, f) in listOf(
-            Triple("plate", LockShapes.plate(), Finish.WOOD), Triple("plate_trim", LockShapes.plateTrim(), Finish.BRASS), Triple("foot", LockShapes.foot(), Finish.BRASS),
-            Triple("rail", LockShapes.rail(), Finish.BRASS), Triple("housing", LockShapes.housing(), Finish.BRONZE), Triple("housing_cut", LockShapes.housingCut(), Finish.BRONZE_CUT),
-            Triple("cabinet", LockShapes.cabinet(), Finish.WOOD), Triple("bolt_guides", LockShapes.boltGuides(), Finish.BRASS), Triple("stone_stand", LockShapes.stoneStand(), Finish.BRASS),
-        )) body.addChild(shop.part(name, mesh, f))
-        plug.addChild(shop.part("plug", LockShapes.plug(), Finish.BRASS))
-        plug.addChild(shop.part("plug_cut", LockShapes.plugCut(), Finish.BLUED))
-        plug.addChild(shop.part("keyway", LockShapes.keywayWall(), Finish.SHADOW))
-        plug.addChild(shop.part("tail", LockShapes.tail(), Finish.STEEL))
+        for ((name, f) in listOf(
+            "plate" to Finish.WOOD, "plate_trim" to Finish.BRASS, "foot" to Finish.BRASS, "rail" to Finish.BRASS, "housing" to Finish.BRONZE, "housing_cut" to Finish.BRONZE_CUT,
+            "cabinet" to Finish.WOOD, "bolt_guides" to Finish.BRASS, "stone_stand" to Finish.BRASS,
+        )) body.addChild(shop.part(name, cut.getValue(name), f))
+        plug.addChild(shop.part("plug", cut.getValue("plug"), Finish.BRASS))
+        plug.addChild(shop.part("plug_cut", cut.getValue("plug_cut"), Finish.BLUED))
+        plug.addChild(shop.part("keyway", cut.getValue("keyway"), Finish.SHADOW))
+        plug.addChild(shop.part("tail", cut.getValue("tail"), Finish.STEEL))
         body.addChild(plug)
         body.addChild(bolt)
-        door.addChild(shop.part("door_leaf", LockShapes.door(), shop.own(Finish.ENAMEL, 0x2F7378)))
-        door.addChild(shop.part("door_trim", LockShapes.doorTrim(), Finish.BRASS))
+        door.addChild(shop.part("door_leaf", cut.getValue("door_leaf"), shop.own(Finish.ENAMEL, 0x2F7378)))
+        door.addChild(shop.part("door_trim", cut.getValue("door_trim"), Finish.BRASS))
         body.addChild(door)
         body.addChild(stoneEntity)
         for (i in 0..4) {
-            pins[i].addChild(shop.part("lower_$i", LockShapes.keyPin(i), Finish.COPPER))
-            pins[i].addChild(shop.part("split_$i", LockShapes.split(i), splits[i]))
+            pins[i].addChild(shop.part("lower_$i", cut.getValue("lower_$i"), Finish.COPPER))
+            pins[i].addChild(shop.part("split_$i", cut.getValue("split_$i"), splits[i]))
             plug.addChild(pins[i])
         }
-        val driver = shop.mesh(LockShapes.driver(), "driver")
-        val spring = shop.mesh(LockShapes.spring(), "spring")
+        val driver = shop.mesh(cut.getValue("driver"), "driver")
+        val spring = shop.mesh(cut.getValue("spring"), "spring")
         for (i in 0..4) {
             shop.dress(drivers[i], driver, shop.of(Finish.STEEL))
             shop.dress(springs[i], spring, shop.of(Finish.WIRE))
@@ -90,8 +90,8 @@ class LockExhibit(private val shop: Workshop) : Exhibit {
             body.addChild(springs[i])
         }
         for ((k, e) in keys) {
-            e.addChild(shop.part("key_metal_${k.ordinal}", LockShapes.key(machine.bitting(k)), if (k == KeyId.GOLD) Finish.GOLD else Finish.NICKEL))
-            e.addChild(shop.part("key_groove_${k.ordinal}", LockShapes.keyGroove(), Finish.SHADOW))
+            e.addChild(shop.part("key_metal_${k.ordinal}", cut.getValue("key_metal_${k.ordinal}"), if (k == KeyId.GOLD) Finish.GOLD else Finish.NICKEL))
+            e.addChild(shop.part("key_groove_${k.ordinal}", cut.getValue("key_groove"), Finish.SHADOW))
             shop.touchable(e, Vector3(0.36f, 0.115f, 0.05f), Vector3(0.065f, -0.005f, 0f), hover = true)
             body.addChild(e)
         }

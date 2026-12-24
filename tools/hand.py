@@ -26,9 +26,13 @@ def engine(x, y, z):
 
 
 PLACES = {"key_steel": lock(0.284, 0.0, -0.062), "key_gold": lock(0.386, 0.0, -0.062), "bow": lock(0.185, -0.005, 0.0), "lock": lock(0.0, 0.0, 0.04),
-          "shelf0": (0.0, 1.33, -0.98), "wheel_right": engine(0.137, 0.195, -0.015), "wheel_top": engine(0.0, 0.34, -0.015),
+          "wheel_right": engine(0.137, 0.195, -0.015), "wheel_top": engine(0.0, 0.34, -0.015),
           "dial_intake": engine(0.024, 0.086, 0.125), "dial_compression": engine(0.024, 0.056, 0.140),
           "dial_power": engine(-0.024, 0.056, 0.140), "dial_exhaust": engine(-0.024, 0.086, 0.125)}
+
+
+# the five things in the library, from the left (Room.spot)
+PLACES.update({n: ((i - 2) * 1.24 / 5, 1.33, -0.98) for i, n in enumerate(("shelf_lock", "shelf_engine", "shelf_bicycle", "shelf_zipper", "shelf_ask"))})
 
 
 def read(s, n):

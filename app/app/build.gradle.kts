@@ -40,6 +40,8 @@ android {
         getByName("main") {
             java.srcDir("../../core/src/main/kotlin")
             assets.srcDir("../../concepts")
+            // the prompt is made of the format's own text
+            assets.srcDir("../../spec")
         }
     }
     buildFeatures {

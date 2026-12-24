@@ -1,79 +1,72 @@
 # Concept Lab
 
-A spatial explainer for PICO OS 6. Ask for something you want to understand, such as how a heat pump or a lock works.
-A frontier model designs a small 3D model of it from simple parts; the app places it on your table, and you step
-through how it works, pull parts out, and read what each one does.
+Machines you can take in your hands, on a table in your room, for PICO OS 6. Pick the gold key and turn it: five pins line up, the plug
+turns, the bolt draws back, the door opens. Turn the wheel of an engine and watch the four strokes. Or ask how something works: Claude
+describes a real mechanism, the app works out its mechanics, and it stands on the table for you to turn.
 
-Built for the PICO Space Program "Build with AI" competition (Android track, Kotlin PICO Spatial SDK).
+Built for the PICO Space Program "Build with AI" competition (native track, Kotlin and the PICO Spatial SDK).
 
-**Status:** the app builds, installs and runs on the PICO emulator (6.3.0). Library, step viewer, part cards and the live
-"Ask anything" screen are checked there; evidence screenshots are in `evidence/` of the notes repository and in the demo video.
-Pinching a 3D part with a hand is wired (`detectSpatialTapGesture`) but only the on-panel part chips could be driven on the
-emulator; there was no headset.
+**Status:** runs on the PICO emulator 6.3.0, driven there with the emulated controller. It has never run on a headset. The table stands at
+a fixed place in front of the player; it does not look for a real table. The sounds are made by a script and play in the app; nobody has
+judged them on a headset yet. The live request to Claude was last used against the real service in the first version; version 2 has been
+tested against a local stand-in server only.
 
-## How it works
+## What stands on the table
+
+| Thing | What the hand does | Made by |
+| --- | --- | --- |
+| Pin tumbler lock | take a key; turn the right one | shapes and motion in Kotlin, `core/lock` |
+| Four-stroke engine | turn the wheel, or touch a stroke on the dial | shapes and motion in Kotlin, `core/engine` |
+| Bicycle gears | turn any wheel; "Next" changes the gear | Claude, `concepts/bicycle.json` |
+| Zipper | pull the slider up and down | Claude, `concepts/zipper.json` |
+| Glass dome | type a question | becomes whatever Claude answers |
+
+## How a question becomes a machine
 
 ```
-topic ─► SceneGenerator ─► frontier model ─► JSON (conceptlab/1) ─► SceneValidator ─► renderer
-                                   ▲                                     │ issues
-                                   └──────── one repair round ◄──────────┘
+question ─► Claude ─► JSON (conceptlab/2) ─► SceneCheck ─► SceneModel ─► the table
+              ▲                                  │ faults, in words
+              └────── at most two corrections ◄──┘
 ```
 
-- `spec/FORMAT.md` - the scene format. Primitive parts, flows (dots moving along paths), steps with highlights and moves.
-- `core/` - pure Kotlin (no Android, no SDK): model classes, `SceneValidator`, `SceneParser`, `StepState`, `FlowPath`,
-  `Reducer` (app state), `SceneGenerator` and `AnthropicClient` (live mode). Unit-tested on the JVM.
-- `concepts/` - six explainers that ship in the app so it works with no key and no network: heat pump, pin tumbler lock,
-  four-stroke engine, greenhouse effect, hydroelectric dam, neural network.
-- `tools/` - `validate.py` (same rules as the Kotlin validator), `build_concepts.py` (generates the six scenes),
-  `make_invalid.py` (24 deliberately broken scenes), `preview.py` (a flat sketch of any scene for a layout check).
+- `spec/FORMAT.md` is the scene format and at the same time the main part of the prompt, so the two cannot drift apart. Parts are turned,
+  cut from sheet, bent from tube or wound; gears, sprockets and chains are real; one part drives the next.
+- `SceneCheck` works out the mechanics before anything is drawn: gears must mesh (centre distance and tooth size), chains must fit their
+  wheels, rods must keep their length through the whole turn, a piston must stay in its cylinder, and nothing may hang in the air.
+- `SceneModel` turns the description into shapes and motion; `ScenePlayer` lets the hand drive it.
+- A scene that still has faults after two corrections is reported and never drawn.
 
-The validator is the only gate between model output and the renderer. A scene that breaks a rule is sent back to the model
-once with the exact list of problems; a second failure is shown as an error and never rendered.
+The two bundled scenes are the first replies of `claude-sonnet-5-6`, unedited. How they were made, and what was not measured, is in
+`PROMPTLOG.md`; the exact requests are in `spec/requests/`.
 
-## Live mode and keys
+## Code
 
-Live mode calls the Anthropic Messages API directly from the device with a key the user pastes into the app. The key stays in
-memory and is never written to a file or a log. The bundled explainers need no key.
+- `core/` is plain Kotlin without Android or the SDK: geometry, the lock, the engine, scenes, the API client.
+- `app/` is the PICO app: `room/` (table, light, sound, gestures, cards), `lock/`, `engine/`, `ask/`.
+- `tools/preview.sh OUT lock|engine|scene FILE.json` draws any of it offline, without the emulator; `check FILE.json` prints the faults.
+- `tools/build.sh test` builds the APK and runs the tests (30: the engine through all 720 degrees, every legal gear, rollers in their gaps,
+  broken replies, the API stream).
+- `tools/hand.py` points, clicks and drags with the emulator's controller; `tools/make_sounds.py` and `tools/make_studio.py` make the
+  sounds and the light map from nothing.
 
-## Build, install, run (PICO emulator)
+## Your key
 
-You need the PICO Spatial SDK toolchain (`@picoxr/pico-cli`, PICO emulator 6.x), Android SDK platform 35 and JDK 17+.
+"Ask anything" calls the Anthropic Messages API directly from the device with a key that the player types in. It is held in memory only: not
+saved, not logged, sent nowhere but `api.anthropic.com`. The two bundled scenes took 18,000 to 30,000 output tokens each; at the price of
+December 2026 that is about 0.20 to 0.30 dollars and two to four minutes, more when corrections are needed. Everything else works without a key
+and without a network.
+
+## Build and run (PICO emulator)
+
+You need the PICO Spatial SDK toolchain (`@picoxr/pico-cli`, emulator 6.x), Android SDK platform 35 and JDK 17 or newer.
 
 ```bash
 cd app && ./gradlew :app:assembleDebug        # app/app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/app/build/outputs/apk/debug/app-debug.apk
-adb shell monkey -p com.conceptlab.app -c android.intent.category.LAUNCHER 1
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.conceptlab.app/.platform.LaunchActivity
 ```
 
-`tools/run-emulator.sh` does the three steps and saves a spatial screenshot. The release APK is attached to the GitHub release.
+## AI tools
 
-## Try it (testing instructions for judges)
-
-1. Launch Concept Lab. A window opens with the library and a slowly turning 3D model.
-2. Press any explainer (for example "How a heat pump warms a house"). Use Next / Back to step through; parts that matter in a
-   step stay lit, the rest dim, and dots show what flows where.
-3. Press a "Look at" chip (or pinch the part on a headset) to read what the part does.
-4. Library > "Ask anything": the three "How a ... works" sample buttons open scenes Claude generated earlier, no key needed.
-5. To generate a new one, type a topic, paste an Anthropic API key into the second field and press "Build it". It takes 45 s to
-   about 2.5 minutes. The key is held in memory only: it is not saved, logged or sent anywhere except `api.anthropic.com`.
-   A reply that breaks the format rules is sent back once with the exact problems and never drawn if it still fails.
-
-## Build and test the core
-
-```bash
-cd core
-gradle test          # 12 tests: validator vs fixtures, parser, step state, repair loop, reducer
-```
-
-```bash
-python3 tools/validate.py concepts/*.json
-python3 tools/validate.py --expect-invalid tests/invalid/*.json
-```
-
-## AI tools used
-
-Written with Claude Code (Claude Sonnet 5.5) driving the PICO CLI. Live mode uses the Claude API. See PROMPTLOG.md.
-
-## Licence
-
-MIT, see LICENSE.
+Version 1 was written with Claude Code (Claude Sonnet 5.5), version 2 with Claude Code (Claude Opus 5.6). The bundled scenes and the live mode
+use Claude Sonnet 5.6. See `PROMPTLOG.md`.

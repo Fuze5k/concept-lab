@@ -1,7 +1,5 @@
 package dev.conceptlab.core.scene
 
-import dev.conceptlab.core.Issue
-import dev.conceptlab.core.SceneParser
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.V3
 import kotlin.math.abs
@@ -12,6 +10,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+
+/** One fault: where, and what to do about it, in words that go back to the model. */
+data class Issue(val code: String, val path: String, val message: String)
 
 sealed interface SceneResult {
     data class Ok(val scene: Scene, val model: SceneModel) : SceneResult
@@ -35,7 +36,7 @@ object SceneCheck {
     private const val MAX_TRIANGLES = 90_000
 
     fun read(raw: String): SceneResult {
-        val text = SceneParser.extractJson(raw) ?: return SceneResult.Bad(listOf(Issue("malformed", "$", "the reply holds no complete JSON object")))
+        val text = jsonIn(raw) ?: return SceneResult.Bad(listOf(Issue("malformed", "$", "the reply holds no complete JSON object")))
         val root = try { json.parseToJsonElement(text) } catch (e: SerializationException) {
             return SceneResult.Bad(listOf(Issue("malformed", "$", "not valid JSON: ${short(e)}")))
         } as? JsonObject ?: return SceneResult.Bad(listOf(Issue("malformed", "$", "the reply must be one JSON object")))
@@ -58,6 +59,23 @@ object SceneCheck {
             // a shape the workshop cannot make, for example an outline that crosses itself
             SceneResult.Bad(bad + Issue("shape", "$", "the scene cannot be built: ${short(e)}"))
         }
+    }
+
+    /** The first complete `{...}` in a reply, whatever stands around it. */
+    private fun jsonIn(raw: String): String? {
+        val start = raw.indexOf('{')
+        if (start < 0) return null
+        var depth = 0
+        var inside = false
+        var escaped = false
+        for (i in start until raw.length) when {
+            escaped -> escaped = false
+            inside -> when (raw[i]) { '\\' -> escaped = true; '"' -> inside = false }
+            raw[i] == '"' -> inside = true
+            raw[i] == '{' -> depth++
+            raw[i] == '}' -> if (--depth == 0) return raw.substring(start, i + 1)
+        }
+        return null
     }
 
     private fun short(e: Exception) = (e.message ?: e.javaClass.simpleName).lineSequence().first().replace("dev.conceptlab.core.scene.", "").take(220)

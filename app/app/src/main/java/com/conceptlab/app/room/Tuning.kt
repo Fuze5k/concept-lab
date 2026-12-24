@@ -2,6 +2,7 @@ package com.conceptlab.app.room
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import dev.conceptlab.core.ModelClient
 
 /**
  * Lamps, taps and frozen moments from the command line, for stills. Works in debuggable builds only:
@@ -30,6 +31,14 @@ internal object Tuning {
     }
 
     fun value(name: String, normal: Float) = values[name]?.toFloatOrNull() ?: normal
+
+    /** Answers like the model would, from a bundled file and in ten seconds. */
+    fun standIn(ctx: Context, asset: String, heard: (String) -> Unit) = ModelClient { _, _ ->
+        val text = ctx.assets.open(asset).bufferedReader().use { it.readText() }
+        Thread.sleep(2500)
+        for (i in 1..30) { Thread.sleep(250); heard(text.take(text.length * i / 30)) }
+        text
+    }
 
     /** A command, given out once. */
     fun once(name: String): String? {

@@ -13,6 +13,7 @@ import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.Shapes
 import dev.conceptlab.core.shape.V3
+import dev.conceptlab.core.shape.grouped
 import dev.conceptlab.core.shape.Wheel
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -268,4 +269,7 @@ object EngineShapes {
     fun column(): Mesh = Shapes.turnedPart(listOf(P2(0f, 0f), P2(Engine.BORE - 0.0004f, 0f), P2(Engine.BORE - 0.0004f, 1f), P2(0f, 1f)), 180f, 360f, 28).let { (a, b) -> a.add(b) }
     fun gable(): Mesh = plateZ(listOf(P2(-Engine.BORE + 0.001f, Engine.DECK), P2(Engine.BORE - 0.001f, Engine.DECK), P2(0f, Engine.roof(0f) - 0.0004f)), -0.030f, -0.0002f, 0f)
     fun molecule(): Mesh = Shapes.turned(Shapes.arc(0f, 0f, Engine.MOLECULE_R, -90f, 90f, 8), steps = 12)
+
+    /** Everything drawn once. Takes a while: make it away from the main thread. */
+    class Kit { val parts = parts().grouped(); val quarters = Stroke.entries.map(::quarter); val column = column(); val gable = gable(); val molecule = molecule() }
 }

@@ -41,9 +41,15 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
 - New scene format `conceptlab/2` (spec/FORMAT.md): turned parts, sawn-open shells, plates, gears, chains, tubes, springs, and motion that
   one part passes on to another. The checker works out the mechanics and refuses gears that do not mesh, rods that would stretch and parts
   that hang in the air; its messages go back to the model.
-- The two bundled scenes, `concepts/zipper.json` and `concepts/bicycle.json`, were written by Claude Sonnet running as a subagent of
+- The two bundled scenes, `concepts/zipper.json` and `concepts/bicycle.json`, were written by `claude-sonnet-5-6`, running as a subagent of
   Claude Code (reasoning effort high) on a subscription, not through the paid API that the app itself calls. Each agent could only read the
   request and write its answer; the exact requests are in `spec/requests/`. Both files are the first replies, unedited.
 - Honest detail: the checker first refused both replies, one fault each. Both faults were in our own shape code (a chain wheel with a
   legal hole that could not be cut, a round bar's end that reached 5 mm too low), so the code was corrected and not the replies. A test now
   cuts every legal wheel. Two topics are a small sample: how often a first reply passes on other topics was not measured.
+- The library became the table itself: the things stand on it, a glass dome takes new questions, and the answer grows out of it. Loading was
+  measured: each mesh handed over while the renderer draws waits for it (4 to 12 s of standing still per machine on a busy computer), so shapes
+  are now made and handed over beside the main thread.
+- The live request now streams, asks for `claude-sonnet-5-6` with high effort and allows 48,000 tokens: the bundled scenes took 18,000 to
+  30,000, the old limit of 8,000 would have cut them off. This request was tested against a local stand-in server, not the paid service.
+- The panel version with its six explainers left this branch; it stays in the history and on `main`.

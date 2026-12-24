@@ -1,7 +1,6 @@
 package dev.conceptlab.core.scene
 
 import dev.conceptlab.core.ChatMessage
-import dev.conceptlab.core.Issue
 import dev.conceptlab.core.ModelClient
 import dev.conceptlab.core.ModelException
 

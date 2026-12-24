@@ -405,4 +405,14 @@ object LockShapes {
         }
         return m
     }
+
+    /** Every piece by the name it has on stage. Takes a while: call it away from the main thread. */
+    fun all(): Map<String, Mesh> = buildMap {
+        put("plate", plate()); put("plate_trim", plateTrim()); put("foot", foot()); put("rail", rail()); put("housing", housing()); put("housing_cut", housingCut())
+        put("cabinet", cabinet()); put("bolt_guides", boltGuides()); put("stone_stand", stoneStand()); put("plug", plug()); put("plug_cut", plugCut()); put("keyway", keywayWall())
+        put("tail", tail()); put("bolt", bolt()); put("door_leaf", door()); put("door_trim", doorTrim()); put("stone", stone()); put("driver", driver()); put("spring", spring())
+        put("edge_light", filament()); put("key_groove", keyGroove())
+        for (i in 0..4) { put("lower_$i", keyPin(i)); put("split_$i", split(i)) }
+        for (k in KeyId.entries) put("key_metal_${k.ordinal}", key(if (k == KeyId.GOLD) Lock.RIGHT_KEY else Lock.WRONG_KEY))
+    }
 }

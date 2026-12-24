@@ -31,12 +31,12 @@ import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector2
 import com.pico.spatial.core.math.Vector3
 import dev.conceptlab.core.shape.Finish
+import dev.conceptlab.core.shape.Group
 import dev.conceptlab.core.shape.Mesh
-import dev.conceptlab.core.shape.Moving
-import dev.conceptlab.core.shape.grouped
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -57,7 +57,7 @@ fun V3.sdk() = Vector3(x, y, z)
 fun Q.sdk() = Quat(x, y, z, w)
 
 /** What every exhibit is made with: metals, the light they reflect, meshes, touch, sounds. One for the whole app. Main thread only. */
-class Workshop(private val soundNames: List<String>) {
+class Workshop {
     val studio = Entity().named("studio")
     private val hasStudio = lightStudio()
     private val brushed = Textures.brushed(7)
@@ -70,9 +70,8 @@ class Workshop(private val soundNames: List<String>) {
 
     private val made = ArrayList<Material>()
 
-    /** Everything made since [mark] is freed: for exhibits that come and go. */
-    fun mark() = made.size
-    fun free(from: Int, to: Int) { for (i in from until to) runCatching { made[i].close() } }
+    /** Frees what an exhibit had made for itself with [own], once its entities are gone. */
+    fun release(mine: List<Material>) { made.removeAll(mine.toSet()); mine.forEach { runCatching { it.close() } } }
 
     fun own(f: Finish, rgb: Int = f.rgb): PhysicallyBasedMaterial {
         val m = PhysicallyBasedMaterial.create(if (f == Finish.GLASS) BlendingMode.TRANSPARENT else BlendingMode.OPAQUE)
@@ -96,9 +95,20 @@ class Workshop(private val soundNames: List<String>) {
         return m
     }
 
-    fun mesh(m: Mesh, name: String, tile: Float = TILE): MeshResource = MeshResource.createWithMeshModel(
-        MeshModel(m.positions.map { it.sdk() }, m.indices, m.normals.map { it.sdk() }, emptyList(), m.texture.map { Vector2(it.a / tile, it.b / tile) }), null, name,
-    )
+    private val ready = ConcurrentHashMap<Mesh, Pair<Float, MeshResource>>()
+
+    /**
+     * Hands shapes to the renderer ahead of time. While it draws, each of these calls waits for it, so they are made beside the main thread;
+     * [mesh] then finds them.
+     */
+    fun prepare(all: List<Pair<Mesh, Float>>) { for ((m, tile) in all) ready[m] = tile to hand(m, "ready", tile) }
+
+    fun mesh(m: Mesh, name: String, tile: Float = TILE): MeshResource = ready.remove(m)?.takeIf { it.first == tile }?.second ?: hand(m, name, tile)
+
+    private fun hand(m: Mesh, name: String, tile: Float): MeshResource {
+        val model = MeshModel(m.positions.map { it.sdk() }, m.indices, m.normals.map { it.sdk() }, emptyList(), m.texture.map { Vector2(it.a / tile, it.b / tile) })
+        return MeshResource.createWithMeshModel(model, null, name)
+    }
 
     fun part(name: String, m: Mesh, f: Finish) = part(name, m, of(f), tileOf(f))
 
@@ -107,7 +117,7 @@ class Workshop(private val soundNames: List<String>) {
     class Mover(val entity: Entity, val pose: (Float) -> Pose)
 
     /** Builds a machine under [into] and returns what has to be moved, one entity for all that moves together. */
-    fun assemble(parts: List<Moving>, into: Entity): List<Mover> = parts.grouped().mapNotNull { g ->
+    fun assemble(parts: List<Group>, into: Entity): List<Mover> = parts.mapNotNull { g ->
         val made = g.pieces.map { p -> part(p.name, p.mesh, if (p.rgb == p.finish.rgb) of(p.finish) else own(p.finish, p.rgb), tileOf(p.finish)) }
         val one = made.singleOrNull() ?: Entity().named("group_${g.pieces[0].name}").also { e -> made.forEach { e.addChild(it) } }
         into.addChild(one)
@@ -119,8 +129,6 @@ class Workshop(private val soundNames: List<String>) {
         if (shadow) e.components.set(DynamicShadowComponent(true, true, false))
         if (hasStudio) e.components.set(ImageBasedLightReceiverComponent(studio))
     }
-
-    fun tileOf(f: Finish) = when { f == Finish.WOOD -> 0.42f; f.name.endsWith("_CUT") -> 0.16f; else -> TILE }
 
     /** A soft light painted on a flat square that looks along +z, 1 by 1 metre before scaling. */
     fun glow(long: Boolean): Pair<Entity, UnlitMaterial> {
@@ -139,9 +147,11 @@ class Workshop(private val soundNames: List<String>) {
 
     fun blaze(): Pair<Entity, PhysicallyBasedMaterial> = shining(true).let { m -> Entity().named("blaze").also { it.components.set(ModelComponent(square, m)) } to m }
 
+    private val feel by lazy { PhysicsMaterialResource(0.6f, 0.6f, 0f) }
+
     fun touchable(e: Entity, size: Vector3, middle: Vector3, hover: Boolean = false) {
         val shape = ShapeResource.createBox(size).offsetByTranslation(middle)
-        e.components.set(CollisionComponent(listOf(shape), PhysicsMaterialResource(0.6f, 0.6f, 0f)))
+        e.components.set(CollisionComponent(listOf(shape), feel))
         e.components.set(InteractableComponent())
         if (hover) e.components.set(HoverEffectComponent())
     }
@@ -153,13 +163,8 @@ class Workshop(private val soundNames: List<String>) {
     val voice = Entity().named("voice").also { it.components.set(ObjectAudioComponent()) }
     private val sounds = HashMap<String, AudioResource>()
 
-    init {
-        for (n in soundNames) try {
-            sounds[n] = AudioResource.load(n, "asset://sound/$n.wav", LoadType.FROM_ASSETS)
-        } catch (e: Exception) {
-            Log.e(TAG, "sound $n did not load", e)
-        }
-        Log.i(TAG, "sounds loaded: ${sounds.size} of ${soundNames.size}")
+    fun load(sound: String) {
+        try { sounds[sound] = AudioResource.load(sound, "asset://sound/$sound.wav", LoadType.FROM_ASSETS) } catch (e: Exception) { Log.e(TAG, "sound $sound did not load", e) }
     }
 
     fun play(name: String) {
@@ -167,7 +172,7 @@ class Workshop(private val soundNames: List<String>) {
         Log.i(TAG, "sound $name ${if (playing != null) "started" else "missing"}")
     }
 
-    fun close() { free(0, made.size); sounds.values.forEach { it.close() } }
+    fun close() { release(made.toList()); sounds.values.forEach { it.close() } }
 
     // ---- light ----
 
@@ -206,6 +211,8 @@ class Workshop(private val soundNames: List<String>) {
 
     companion object {
         const val TILE = 0.12f
+
+        fun tileOf(f: Finish) = when { f == Finish.WOOD -> 0.42f; f.name.endsWith("_CUT") -> 0.16f; else -> TILE }
 
         /** A screen colour in the renderer's linear light. */
         fun colour(rgb: Int, alpha: Float = 1f): Color4 {
