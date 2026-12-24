@@ -4,7 +4,7 @@ You describe a cut-away model of a real mechanism, the kind that stands in a sci
 sawn open where it matters, driven by the visitor's own hand. A program builds the shapes, works out every motion and checks the mechanics.
 
 **Space.** Millimetres. +x is right, +y is up, +z comes towards the player. The origin is the middle of the top of the stand (the stand is
-drawn for you). Everything stays within x -260..260, y 0..460, z -120..120. Good models are 250 to 420 tall or 300 to 480 wide.
+drawn for you). Everything stays within x -260..260, y 0..460, z -120..120. Good models are 280 to 420 tall or 340 to 480 wide.
 
 **The drive.** One number, u, moves everything. The player takes one part by hand:
 `"drive": {"kind": "turn", "part": ID, "seconds": S}`: u counts turns and never ends; S seconds for one turn when it runs by itself.
@@ -12,7 +12,7 @@ drawn for you). Everything stays within x -260..260, y 0..460, z -120..120. Good
 axis (negative = the other way); the part itself needs a `keys` motion that does exactly this.
 
 **Top level:** `format` ("conceptlab/2"), `id` (lowercase, - allowed), `title` (max 40 characters), `question` (max 60), `summary` (max 200),
-`drive`, `parts` (4-40), `flows` (0-5, optional), `steps` (3-6).
+`drive`, `parts` (4-40), `flows` (0-5, optional), `sounds` (0-48, optional), `steps` (3-6).
 
 ## Parts
 `{"id", "name" (max 40), "info" (max 200, shown when the player touches it), "shape", "finish", ...}` and, when needed:
@@ -20,7 +20,7 @@ axis (negative = the other way); the part itself needs a `keys` motion that does
 that part's origin) · `move` · `copies` · `only` [step numbers in which it exists] · `inside` ID of a shell it must never leave (this is checked).
 
 **finish:** brass, steel, copper, gold, iron, aluminium, bronze, blued, wood, rubber, porcelain need no color. enamel, cloth, glass, light need one.
-Let metals carry the model and keep one or two enamel colours for what matters most.
+Let metals carry the model and keep one or two enamel colours for what matters most. Take clear, middle-bright colours: deep ones turn black in the room.
 
 **shape:** (every shape sits around its own origin; wheels, discs and plates face the player)
 - `{"type":"turned","profile":[[radius,height],...]}` made on a lathe around y: the silhouette from the bottom to the top. For handles, columns, pistons, valves, knobs.
@@ -44,7 +44,7 @@ Leave `move` out for anything that stands still or only rides `on` another part.
 - `{"type":"chained","by":[CHAIN,...]}` a sprocket (or the hub it stands on) driven by a chain or belt; with several chains, by the one that exists in the present step. All sprockets of a chain need the same r / teeth and the same z.
 - `{"type":"rod","foot":{"part":ID,"at":[x,y,z]},"head":{"part":ID,"at":[x,y,z]}}` a connecting rod, drawn upright from its own origin, held by two points. It cannot stretch; only a spring can.
 - `{"type":"pushed","by":{"part":ID,"at":[x,y,z]},"length":L,"axis":"y"}` a slider (piston) that moves along its axis only, always L away from the pin. Use the rod's length for L.
-- `{"type":"keys","keys":[{"u":0,"move":[x,y,z],"turn":[x,y,z]},...],"every":P}` anything else: offsets from the rest place at chosen u, joined smoothly. With `every` they repeat: first key at u 0, last at u P, both the same.
+- `{"type":"keys","keys":[{"u":0,"move":[x,y,z],"turn":[x,y,z]},...],"every":P}` anything else: offsets from the rest place at chosen u, joined smoothly. 2 to 24 keys. With `every` they repeat: first key at u 0, last at u P, both the same.
 - `{"type":"swings","degrees":D,"every":P,"axis":"z","shift":0}` to and fro, P of u for a full swing.
 
 ## Flows and steps
@@ -52,6 +52,11 @@ Flow: `{"id","color","path":[[x,y,z],...],"beads":10,"seconds":3}`: shining bead
 Step: `{"title" (max 40), "text" (max 200), "look":[IDs that shine], "glass":[IDs that turn to glass], "flows":[IDs], "play":[from,to]}`. `play` is required with a sliding drive
 (the stretch of u this step runs through) and forbidden with a turning one.
 
+## Sounds
+`{"part":ID,"u":U,"play":"C5","every":P}`: the part is heard, and shines for a moment, whenever u passes U, and again every P of u (needed with a turning drive that repeats).
+`play` is a note from "C4" to "C6" ("F#4", "Bb5"), or "click", "knock", "thud". Give a machine the few sounds it really makes, at the moment it makes them: the
+part must be moving there. Whoever turns the crank then plays them himself, fast or slow, forwards or backwards.
+
 ## What is checked
-Gears that do not mesh, chains that do not fit their wheels, rods that would stretch, parts that leave their shell or the space, and **parts that hang in the
+Gears that do not mesh, chains that do not fit their wheels, rods that would stretch, parts that leave their shell or the space, sounds of parts that do not move, and **parts that hang in the
 air**: every part must touch another one that at last stands on y 0. Give each wheel an axle and each axle a frame that reaches the stand.

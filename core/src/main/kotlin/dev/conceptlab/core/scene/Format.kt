@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Scene(
     val format: String, val id: String, val title: String, val question: String, val summary: String,
-    val drive: Drive, val parts: List<ScenePart>, val flows: List<SceneFlow> = emptyList(), val steps: List<SceneStep>,
+    val drive: Drive, val parts: List<ScenePart>, val flows: List<SceneFlow> = emptyList(), val steps: List<SceneStep>, val sounds: List<Sounding> = emptyList(),
 )
 
 /** What the player moves. Turning: u counts turns and never ends. Sliding: u goes from 0 to 1 over [distance] along [axis]. */
@@ -83,6 +83,13 @@ sealed interface Motion {
 }
 
 @Serializable data class Key(val u: Float, val move: List<Float> = ZERO, val turn: List<Float> = ZERO)
+
+/** [part] is heard when u passes [u], and again every [every]: a note such as "F#5", or a click, knock or thud. */
+@Serializable data class Sounding(val part: String, val u: Float, val play: String, val every: Float = 0f) {
+    /** The note as a number, 60 is C4; null for the other sounds. */
+    val note: Int? get() = NOTE.matchEntire(play)?.let { m -> 12 * (m.groupValues[3].toInt() + 1) + "C D EF G A B".indexOf(m.groupValues[1]) + when (m.groupValues[2]) { "#" -> 1; "b" -> -1; else -> 0 } }
+    companion object { private val NOTE = Regex("([A-G])([#b]?)([3-7])"); val KNOCKS = listOf("click", "knock", "thud"); val NOTES = 60..84 }
+}
 
 /** Beads that run along a path in the steps that name it. */
 @Serializable data class SceneFlow(val id: String, val color: String, val path: List<List<Float>>, val beads: Int = 10, val seconds: Float = 3f)

@@ -3,7 +3,7 @@ package com.conceptlab.app.room
 import com.pico.spatial.core.ecs.Entity
 
 /** What the card beside an exhibit says. */
-data class Words(val title: String, val body: String, val hint: String? = null)
+data class Words(val title: String, val body: String, val hint: String? = null, val small: String? = null)
 
 /** One thing on the table. Its origin is the middle of the underside of its own plate. */
 interface Exhibit {
@@ -18,6 +18,9 @@ interface Exhibit {
 
     /** Size on stage, as a factor on its own metres. */
     val size: Float
+
+    /** How wide it stands, in its own metres. */
+    val wide: Float
 
     /** Null while there is something to look at instead of read. */
     val words: Words?

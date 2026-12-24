@@ -12,6 +12,7 @@ import dev.conceptlab.core.scene.Item
 import dev.conceptlab.core.scene.SceneModel
 import dev.conceptlab.core.scene.ScenePart
 import dev.conceptlab.core.scene.ScenePlayer
+import dev.conceptlab.core.scene.SceneSound
 import dev.conceptlab.core.scene.finish
 import dev.conceptlab.core.scene.rgb
 import dev.conceptlab.core.shape.Finish
@@ -37,36 +38,40 @@ class SceneKit(val model: SceneModel) {
     /** How tall and wide it stands, in metres. */
     val height: Float
     val width: Float
+    val wide: Float
     val stand: Mesh
+    val trim: Mesh
 
     init {
         val poses = model.poses(model.start())
         var high = 0f
-        var wide = 0f
+        var far = 0f
         var low = 0f
         for (i in model.items) boxes[i.part.id]?.let { (lo, hi) ->
-            for (n in 0..7) poses[i.index].at(V3(if (n and 1 == 0) lo.x else hi.x, if (n and 2 == 0) lo.y else hi.y, if (n and 4 == 0) lo.z else hi.z)).let { high = max(high, it.y); wide = max(wide, abs(it.x)); if (it.y < 0.02f) low = max(low, abs(it.x)) }
+            for (n in 0..7) poses[i.index].at(V3(if (n and 1 == 0) lo.x else hi.x, if (n and 2 == 0) lo.y else hi.y, if (n and 4 == 0) lo.z else hi.z)).let { high = max(high, it.y); far = max(far, abs(it.x)); if (it.y < 0.02f) low = max(low, abs(it.x)) }
         }
         height = high
-        width = 2 * wide
-        stand = Furniture.slab(maxOf(0.34f, 2 * low + 0.07f, width * 0.78f), 0.25f, 0.11f, SceneExhibit.SLAB, 0.0045f).moved(V3(0f, SceneExhibit.SLAB, 0f))
+        width = 2 * far
+        wide = maxOf(0.34f, 2 * low + 0.07f, width * 0.78f)
+        trim = Furniture.slab(wide + 0.0046f, 0.2546f, 0.1123f, 0.0055f, 0.0012f).moved(V3(0f, SceneExhibit.SLAB - 0.0150f, 0f))
+        stand = Furniture.slab(wide, 0.25f, 0.11f, SceneExhibit.SLAB, 0.0045f).moved(V3(0f, SceneExhibit.SLAB, 0f))
     }
 }
 
-/** A machine that Claude described, standing on the table like the hand-made ones. */
-class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, override val id: String = kit.model.scene.id) : Exhibit {
+/** A machine that Claude described, standing on the table like the hand-made ones. [origin] says whether it is a recorded reply or a live one. */
+class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, override val note: String, private val origin: String, override val id: String = kit.model.scene.id) : Exhibit {
     private val model = kit.model
     private val scene = model.scene
     val player = ScenePlayer(model)
     override val question = scene.question
-    override val note = "Built by Claude"
     override val root = Entity().named("exhibit_$id")
     override val size = min(1.1f, min(0.50f / (kit.height + SLAB), 0.66f / max(kit.width, 0.40f)))
+    override val wide = kit.wide
     private val body = Entity().named("scene_body")
 
     /** What a part wears: plain, and when a step names it, shining or as glass. */
     private inner class Coats(p: ScenePart) {
-        val named = p.id == scene.drive.part || scene.steps.any { p.id in it.look }
+        val named = p.id == scene.drive.part || p.id in model.force || scene.sounds.any { it.part == p.id } || scene.steps.any { p.id in it.look }
         val plain = if (named) own(p.finish.finish, paint(p)) else common(p)
         val glass = if (scene.steps.any { p.id in it.glass }) own(Finish.GLASS, p.rgb) else null
         val light = Workshop.colour(p.rgb)
@@ -97,6 +102,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private var dressed = -1
     private var drawn = Float.NaN
     private var clock = 0f
+    private var wave = 0
 
     /** The part he touched, and how long its words stay. */
     private var asked: ScenePart? = null
@@ -104,6 +110,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
 
     init {
         root.addChild(shop.part("slab", kit.stand, Finish.WOOD))
+        root.addChild(shop.part("slab_trim", kit.trim, Finish.BRASS))
         root.addChild(body)
         body.place(Vector3(0f, SLAB, 0f))
         // behind everything: a place to take hold of that is not a part
@@ -146,6 +153,16 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         clock += dt
         if (stays > 0f) { stays -= dt; if (stays <= 0f) asked = null }
         player.advance(dt)
+        // on the shelf it moves without a sound
+        for (v in player.drainVoices()) if (staged) shop.play(v.note?.let { "note$it" } ?: v.play)
+        // a machine with a voice of its own is not talked over
+        val own = scene.sounds.isNotEmpty()
+        for (n in player.drainSounds()) if (staged && (!own || n == SceneSound.END)) when (n) {
+            SceneSound.NOTCH -> shop.play("click")
+            SceneSound.END -> shop.play("stop")
+            SceneSound.LIGHT -> { wave = 0; shop.play("wake") }
+            SceneSound.FOLLOW -> shop.play("chime${wave++ % 5}")
+        }
         if (dressed != player.step) dress(player.step)
         shine()
         for (f in flows) if (f.id in scene.steps[player.step].flows) run(f)
@@ -179,8 +196,10 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         for ((id, c) in coats) if (c.named) {
             // what the hand can take asks for it until he has
             val ask = if (staged && player.fresh && id == scene.drive.part) 0.55f * Workshop.asks(clock) else 0f
-            val k = max(ask, if (id in s.look) 0.10f + 0.55f * pulse else 0f)
-            c.plain.setEmissiveColor(Color4(c.light.red * k, c.light.green * k, c.light.blue * k, 1f))
+            val k = max(ask, if (player.following) 0f else if (id in s.look) 0.10f + 0.55f * pulse else 0f)
+            // the light that follows the force is warm on every colour, and so is a part that sounds
+            val w = max(player.lit(id), 0.8f * player.struck(id))
+            c.plain.setEmissiveColor(Color4(c.light.red * k + 1.0f * w, c.light.green * k + 0.62f * w, c.light.blue * k + 0.20f * w, 1f))
         }
         asked?.let { p -> coats.getValue(p.id).let { c -> if (c.named) { val k = 0.35f * exp(-(TALK - stays)); c.plain.setEmissiveColor(Color4(c.light.red * k, c.light.green * k, c.light.blue * k, 1f)) } } }
     }
@@ -213,14 +232,15 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
             if (player.step > 0) "Back" to { asked = null; player.go(player.step - 1) } else null,
             if (player.step < scene.steps.lastIndex) "Next" to { asked = null; player.go(player.step + 1) } else null,
             (if (player.mode == ScenePlayer.Mode.RUNNING) "Stop" else "Let it run") to { player.runOrStop() },
+            if (!player.fresh) "Follow the force" to { asked = null; player.follow() } else null,
         )
 
-    override val words: Words
-        get() = asked?.let { Words(it.name, it.info) } ?: scene.steps[player.step].let {
-            Words("${player.step + 1}  ${it.title}", it.text, if (!player.fresh) null else if (scene.drive.kind == DriveKind.TURN) "Take a wheel and turn it" else "Take the ${model.byId.getValue(scene.drive.part).name.lowercase()} and move it")
+    override val words: Words?
+        get() = if (player.following) null else asked?.let { Words(it.name, it.info) } ?: scene.steps[player.step].let {
+            Words("${player.step + 1}  ${it.title}", it.text, if (!player.fresh) null else if (scene.drive.kind == DriveKind.TURN) "Take a wheel and turn it" else "Take the ${model.byId.getValue(scene.drive.part).name.lowercase()} and move it", if (player.step == 0) "$origin Checked: ${model.proof}." else null)
         }
 
-    override val dusk get() = if (scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f
+    override val dusk get() = if (player.following) 0.9f else if (scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f
     private var staged = false
     override fun taken() { staged = true }
     override fun rest() { staged = false; player.reset(); asked = null; dressed = -1; drawn = Float.NaN; tick(0f) }
@@ -229,7 +249,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         /** Its wooden stand, in metres. */
         const val SLAB = 0.030f
 
-        fun meshes(kit: SceneKit): List<Pair<Mesh, Float>> = kit.meshes.map { (id, m) -> m to Workshop.tileOf(kit.model.byId.getValue(id).finish.finish) } + kit.links.values.flatten().map { it to Workshop.TILE } + (kit.stand to Workshop.tileOf(Finish.WOOD))
+        fun meshes(kit: SceneKit): List<Pair<Mesh, Float>> = kit.meshes.map { (id, m) -> m to Workshop.tileOf(kit.model.byId.getValue(id).finish.finish) } + kit.links.values.flatten().map { it to Workshop.TILE } + (kit.stand to Workshop.tileOf(Finish.WOOD)) + (kit.trim to Workshop.TILE)
         private const val TALK = 7f
     }
 }

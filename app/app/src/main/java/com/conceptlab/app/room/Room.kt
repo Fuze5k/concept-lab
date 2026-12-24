@@ -78,7 +78,7 @@ class Room(val shop: Workshop) {
     fun add(e: Exhibit) {
         val s = Slot(e)
         s.holder.addChild(e.root)
-        shop.touchable(s.pick, Vector3(0.80f, 0.46f, 0.30f), Vector3(0f, 0.23f, 0f), hover = false)
+        shop.touchable(s.pick, Vector3(e.wide + 0.02f, 0.46f, 0.30f), Vector3(0f, 0.23f, 0f), hover = false)
         s.holder.addChild(s.pick)
         root.addChild(s.holder)
         // the dome for new questions always stands last
@@ -97,10 +97,13 @@ class Room(val shop: Workshop) {
         range()
     }
 
-    private fun range() = slots.forEachIndexed { i, x -> x.home = V3(spot(i), 0f, 0.0f) }
-
-    /** Where the [i]th thing stands in the library, from the middle of the table. */
-    fun spot(i: Int) = (i - (slots.size - 1) / 2f) * minOf(0.30f, 1.24f / slots.size)
+    /** Side by side with equal gaps between them, whatever their width. */
+    private fun range() {
+        val widths = slots.map { it.exhibit.wide * it.exhibit.size * SMALL }
+        val gap = ((ROW - widths.sum()) / (slots.size - 1).coerceAtLeast(1)).coerceIn(0.012f, 0.11f)
+        var x = -(widths.sum() + gap * (slots.size - 1)) / 2
+        slots.forEachIndexed { i, s -> s.home = V3(x + widths[i] / 2, 0f, 0f); x += widths[i] + gap }
+    }
 
     fun open(e: Exhibit?) {
         if (e === shown) return
@@ -187,6 +190,7 @@ class Room(val shop: Workshop) {
         const val TABLE_Y = 1.26f
         const val TABLE_Z = -1.0f
         const val SMALL = 0.30f
+        private const val ROW = 1.30f
         const val ASK = "ask"
         private const val KEY_LIGHT = 1500f
         private const val RIM_LIGHT = 420f

@@ -233,6 +233,41 @@ class SceneTest {
         assertTrue("busy" in why(529, "overloaded"))
     }
 
+    // Risk: the light shows a wrong way of the force. It has to start in the hand and end at what is driven last.
+    @Test
+    fun theLightFollowsTheForce() {
+        val p = model(pump).force
+        assertEquals(0, p["pinion"]); assertEquals(1, p["big_gear"]); assertEquals(1, p["pin"], "it stands on the big gear")
+        assertTrue(p["piston"]!! in 2..3 && p["rod"]!! in 2..3, p.toString())
+        assertTrue("post" !in p && "cylinder" !in p, "what stands still has no force to pass on")
+        val b = sample("bicycle").force
+        assertEquals(0, b["crank"]); assertEquals(0, b["ring_32"]); assertEquals(1, b["chain_mid"]); assertEquals(2, b["hub"]); assertEquals(2, b["tyre"])
+        val z = sample("zipper").force
+        assertTrue(z.values.toSet().size in 3..7, z.toString())
+        val player = ScenePlayer(sample("bicycle"))
+        val c = player.model.centre("crank")
+        player.grab("crank", c + dev.conceptlab.core.shape.V3(0f, 80f, 0f))
+        for (i in 1..80) { (2 * PI.toFloat() * i / 80).let { a -> player.pull(c + dev.conceptlab.core.shape.V3(80 * kotlin.math.sin(a), 80 * kotlin.math.cos(a), 0f)) }; player.advance(0.016f) }
+        assertTrue(player.following, "after most of a turn the light goes")
+        repeat(400) { player.advance(0.016f) }
+        assertTrue(!player.following, "and ends")
+    }
+
+    // Risk: a sound at a moment when its part stands still, one that is heard twice or not at all, or on the way back.
+    @Test
+    fun aMachineIsHeardWhenItsPartsMove() {
+        fun with(sounds: String) = pump.replaceFirst("\"parts\":", "\"sounds\": [$sounds],\n \"parts\":")
+        assertFault(with("""{"part": "piston", "u": 0.5, "play": "H9", "every": 1}"""), "note from")
+        assertFault(with("""{"part": "post", "u": 0.5, "play": "knock", "every": 1}"""), "does not move")
+        assertFault(with("""{"part": "nobody", "u": 0.5, "play": "knock", "every": 1}"""), "there is no part")
+        val m = model(with("""{"part": "piston", "u": 0.75, "play": "F#5", "every": 3}, {"part": "pinion", "u": 0.25, "play": "Bb4", "every": 1}"""))
+        assertEquals(listOf(78, 70), m.scene.sounds.map { it.note })
+        val p = ScenePlayer(m)
+        val heard = ArrayList<Int>()
+        while (p.state.u < 6f) { p.advance(0.016f); p.drainVoices().forEach { heard.add(it.note!!) } }
+        assertEquals(2, heard.count { it == 78 }, "once in three turns"); assertEquals(6, heard.count { it == 70 }, "once a turn")
+    }
+
     private class Scripted(private vararg val replies: String) : ModelClient {
         val seen = ArrayList<List<ChatMessage>>()
         override fun complete(system: String, messages: List<ChatMessage>): String { seen += messages.toList(); return replies[seen.size - 1] }

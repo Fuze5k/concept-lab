@@ -16,8 +16,15 @@ How a good model comes about:
 - Find the one motion that explains the thing, and let the player's hand cause it. Everything else follows from it.
 - Show the real mechanism, true to its proportions where they matter, enlarged as much as the space allows. Leave out what does not explain.
 - 12 to 30 parts with real outlines: wheels with teeth, levers with a shape, housings sawn open. A grey box explains nothing.
+- It stands on a table beside a lock, an engine and a watch made by hand of brass, steel, copper and dark wood. Make it their equal: metals first,
+  one enamel colour for the part that matters most, turned columns and shaped brackets instead of bars, axles with visible ends.
+- Join what belongs together: one long curved plate or tube, not a row of straight pieces. Draw curves with enough points, or set smooth.
+- When the player has moved the machine, the app sends a light along the force: from the part in his hand through every part that a motion or `on`
+  connects with it. Let each moving part be driven by the one that really drives it.
 - Work out the coordinates before you write them: centre distances of wheels, rod lengths, how far a slider travels. The numbers are checked.
-- Look at it from the front in your mind: what matters is not hidden behind something else; things in front have a larger z.
+- Look at it from the front in your mind: what matters is not hidden behind something else; things in front have a larger z. The player stands
+  there and looks slightly down.
+- If the thing is made to be heard, let it be heard. Otherwise a click or a knock where parts really meet, seldom.
 - Texts: short, plain, correct. Say what the eye should follow. No brand names, no people.
 - If the topic is not a mechanism, choose the closest mechanism that explains it. Nothing dangerous.
 
@@ -54,6 +61,6 @@ class SceneMaker(private val client: ModelClient, private val system: String, pr
                 is SceneResult.Bad -> { last = r.issues; talk += ChatMessage("assistant", reply); talk += ChatMessage("user", ScenePrompt.repair(r.issues)) }
             }
         }
-        return Made.Failed("Claude could not build a model that passes every check. Try other words.", last)
+        return Made.Failed("After two corrections the machine still would not work, so it was not built.", last)
     }
 }

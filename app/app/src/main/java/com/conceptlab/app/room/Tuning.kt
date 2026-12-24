@@ -34,9 +34,11 @@ internal object Tuning {
 
     /** Answers like the model would, from a bundled file and in ten seconds. */
     fun standIn(ctx: Context, asset: String, heard: (String) -> Unit) = ModelClient { _, _ ->
-        val text = ctx.assets.open(asset).bufferedReader().use { it.readText() }
+        // "broken" is the bicycle with a chain wheel that does not fit
+        val broken = asset.startsWith("broken")
+        val text = ctx.assets.open(if (broken) "bicycle.json" else asset).bufferedReader().use { it.readText() }.let { if (broken) it.replaceFirst("\"teeth\": 16", "\"teeth\": 15") else it }
         Thread.sleep(2500)
-        for (i in 1..30) { Thread.sleep(250); heard(text.take(text.length * i / 30)) }
+        for (i in 1..30) { Thread.sleep(if (broken) 60 else 250); heard(text.take(text.length * i / 30)) }
         text
     }
 

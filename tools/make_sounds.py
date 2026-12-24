@@ -144,7 +144,27 @@ def hush():
     return struck(0.9, [(196, 1.0, 0.26), (293.66, 0.45, 0.20), (98, 0.6, 0.30)], 0.020)
 
 
+def tine(note):
+    """A tongue of a music box: a clear tone, and the short bright start of a plucked bar (its next partial lies at 6.27)."""
+    f = 440.0 * 2 ** ((note - 69) / 12)
+    k = (72 - note) / 24
+    return struck(1.5, [(f, 1.0, 0.50 + 0.22 * k), (2 * f, 0.10, 0.20), (6.27 * f, 0.10 if f * 6.27 < 6000 else 0.04, 0.030)], 0.0018)
+
+
+def knock():
+    """Wood on wood, somewhere inside a machine."""
+    return struck(0.24, [(196, 1.0, 0.045), (392, 0.45, 0.030), (740, 0.18, 0.016)], 0.0016)
+
+
+def thud():
+    return struck(0.42, [(82, 1.0, 0.090), (123, 0.6, 0.070), (247, 0.22, 0.040)], 0.004)
+
+
 out = sys.argv[1]
+for n in range(60, 85):
+    save(f"{out}/note{n}.wav", tine(n), 0.30)
+save(f"{out}/knock.wav", knock(), 0.24)
+save(f"{out}/thud.wav", thud(), 0.32)
 save(f"{out}/click.wav", click(), 0.16)
 save(f"{out}/tick.wav", beat(1.0), 0.24)
 save(f"{out}/tock.wav", beat(0.84), 0.22)

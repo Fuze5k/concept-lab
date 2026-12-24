@@ -41,7 +41,7 @@ object SceneCheck {
             return SceneResult.Bad(listOf(Issue("malformed", "$", "not valid JSON: ${short(e)}")))
         } as? JsonObject ?: return SceneResult.Bad(listOf(Issue("malformed", "$", "the reply must be one JSON object")))
         val bad = ArrayList<Issue>()
-        for ((name, kind) in listOf("parts" to ScenePart.serializer(), "steps" to SceneStep.serializer(), "flows" to SceneFlow.serializer())) each(root[name], name, kind, bad)
+        for ((name, kind) in listOf("parts" to ScenePart.serializer(), "steps" to SceneStep.serializer(), "flows" to SceneFlow.serializer(), "sounds" to Sounding.serializer())) each(root[name], name, kind, bad)
         if (bad.isNotEmpty()) return SceneResult.Bad(bad)
         val scene = try { json.decodeFromJsonElement(Scene.serializer(), root) } catch (e: SerializationException) {
             return SceneResult.Bad(listOf(Issue("form", "$", short(e))))
@@ -138,7 +138,7 @@ object SceneCheck {
                 is Motion.Meshed -> { ref(m.with, "$at.move.with"); if (p.shape !is Form.Gear || (m.with in known && s.parts.first { it.id == m.with }.shape !is Form.Gear)) say("$at.move", "only a gear can mesh with a gear") }
                 is Motion.Chained -> { if (m.by.isEmpty()) say("$at.move.by", "names no chain"); m.by.forEach { c -> ref(c, "$at.move.by"); if (c in known && s.parts.first { it.id == c }.shape.let { it !is Form.Chain && it !is Form.Band }) say("$at.move.by", "\"$c\" is not a chain or belt") } }
                 is Motion.Swings -> size(m.every, 0.05f, 100f, "$at.move.every")
-                is Motion.Keys -> { if (m.keys.size !in 2..16) say("$at.move.keys", "2 to 16 keys"); if (m.keys.zipWithNext().any { (a, b) -> b.u <= a.u }) say("$at.move.keys", "u has to grow from key to key")
+                is Motion.Keys -> { if (m.keys.size !in 2..24) say("$at.move.keys", "2 to 24 keys, has ${m.keys.size}"); if (m.keys.zipWithNext().any { (a, b) -> b.u <= a.u }) say("$at.move.keys", "u has to grow from key to key")
                     m.keys.forEach { three(it.move, "$at.move.keys.move"); three(it.turn, "$at.move.keys.turn", 3600f) }
                     if (m.every > 0f && (m.keys.first().u != 0f || abs(m.keys.last().u - m.every) > 1e-3f)) say("$at.move.keys", "with every, the first key is at u 0 and the last at u = every") }
                 is Motion.Rod -> { ref(m.foot.part, "$at.move.foot"); ref(m.head.part, "$at.move.head"); three(m.foot.at, "$at.move.foot.at"); three(m.head.at, "$at.move.head.at"); if (p.on != null) say("$at.on", "a rod is held by its two ends: leave out on") }
@@ -156,6 +156,11 @@ object SceneCheck {
         }
         s.flows.forEachIndexed { i, f -> rgb(f.color, "$.flows[$i].color", true); if (f.path.size !in 2..24) say("$.flows[$i].path", "2 to 24 points"); f.path.forEach { three(it, "$.flows[$i].path") }
             size(f.beads.toFloat(), 1f, 30f, "$.flows[$i].beads"); size(f.seconds, 0.5f, 20f, "$.flows[$i].seconds") }
+        if (s.sounds.size > 48) say("$.sounds", "at most 48 sounds")
+        s.sounds.forEachIndexed { i, x ->
+            ref(x.part, "$.sounds[$i].part"); size(x.every, 0f, 100f, "$.sounds[$i].every"); size(x.u, 0f, if (x.every > 0f) x.every else 100f, "$.sounds[$i].u")
+            if (x.play !in Sounding.KNOCKS && x.note?.let { it in Sounding.NOTES } != true) say("$.sounds[$i].play", "must be a note from \"C4\" to \"C6\", or \"click\", \"knock\" or \"thud\"")
+        }
         s.steps.forEachIndexed { i, t ->
             words(t.title, 40, "$.steps[$i].title"); words(t.text, 200, "$.steps[$i].text")
             (t.look + t.glass).forEach { ref(it, "$.steps[$i]") }
@@ -223,6 +228,18 @@ object SceneCheck {
             }
         }
         if (bad.isNotEmpty()) return
+        // a sound is honest: at that moment its part does move
+        s.sounds.forEachIndexed { i, x ->
+            val p = m.byId.getValue(x.part)
+            val step = s.steps.indices.firstOrNull { m.shown(p, it) } ?: 0
+            val item = m.items.first { it.part === p }.index
+            // around u, and within the drive's own way
+            fun at(u: Float) = m.poses(m.move(SceneState(0f, step, emptyMap()), if (s.drive.kind == DriveKind.SLIDE) u.coerceIn(0f, 1f) else u, step))[item]
+            val corners = SceneModel.box(m.meshOrNull(p) ?: return@forEachIndexed, Pose()).let { (a, b) -> listOf(a, b, V3(a.x, b.y, a.z), V3(b.x, a.y, b.z)) }
+            val places = listOf(-0.03f, -0.015f, 0f, 0.015f, 0.03f).map { at(x.u + it) }
+            val way = corners.maxOf { v -> places.maxOf { (it.at(v) - places[2].at(v)).length() } }
+            if (way < 0.0003f) say("sound", p, "$.sounds[$i] is heard at u ${x.u}, but the part does not move there")
+        }
         standing(m, bad)
         if (m.triangles > MAX_TRIANGLES) bad += Issue("size", "$.parts", "${m.triangles} triangles, at most $MAX_TRIANGLES: fewer copies, teeth or spring turns")
     }

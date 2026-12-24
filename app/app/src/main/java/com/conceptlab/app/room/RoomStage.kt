@@ -7,7 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -66,9 +67,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush")
+private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush", "knock", "thud") + (60..84).map { "note$it" }
 
-private const val PLACES = 7
+private const val PLACES = 8
+
+/** Said on the first card of a scene that ships with the app. */
+private const val RECORDED = "A recorded answer: Claude Sonnet 5.6 wrote it on 24 December 2026, unedited."
 
 /** Machines that Claude built in this session: so many stay on the table. */
 private const val KEEP = 2
@@ -89,7 +93,7 @@ fun RoomStage() {
     val scope = rememberCoroutineScope()
 
     /** Asks, waits, checks, and puts the answer on the table. Shapes are worked out beside the main thread. */
-    fun build(question: String, client: (heard: (String) -> Unit) -> ModelClient) {
+    fun build(question: String, live: Boolean, client: (heard: (String) -> Unit) -> ModelClient) {
         val r = room ?: return
         val dome = r.exhibits.filterIsInstance<AskExhibit>().firstOrNull() ?: return
         if (asking is Asking.Working) return
@@ -105,10 +109,13 @@ fun RoomStage() {
                 }
             }
             when (made) {
-                is Made.Failed -> { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(made.reason); dome.named = -1 }
+                is Made.Failed -> { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.take(2).map { it.path.substringAfterLast(' ') + ": " + it.message.substringBefore(';').take(110) }); dome.named = -1 }
                 is Made.Ok -> {
                     val kit = withContext(Dispatchers.Default) { SceneKit(made.model).also { r.shop.prepare(SceneExhibit.meshes(it)) } }
-                    val e = SceneExhibit(r.shop, kit, "made_${made.scene.id}_${System.nanoTime() % 100_000}")
+                    val e = SceneExhibit(
+                        r.shop, kit, if (live) "Built by Claude just now" else "Built by Claude, replayed",
+                        if (live) "Built live by Claude for your question" + (if (made.attempts > 1) ", corrected ${if (made.attempts == 2) "once" else "twice"}." else ".") else "A replay: this answer was recorded earlier.",
+                        "made_${made.scene.id}_${System.nanoTime() % 100_000}")
                     r.exhibits.filter { it.id.startsWith("made_") && it !== r.shown }.dropLast(KEEP - 1).forEach(r::remove)
                     r.add(e)
                     Log.i(TAG, "asked: ${made.scene.title}, ${made.attempts} attempts")
@@ -166,7 +173,7 @@ fun RoomStage() {
         attachments = {
             AttachmentPanel(id = "card") { if (!atDome) Card(said, words != null, controls) }
             AttachmentPanel(id = "ask") {
-                if (atDome) Plate { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic) { AnthropicClient(k, heard = it) } } }, { room?.open(null) }) }
+                if (atDome) Plate { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
             }
             for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it) } }
         },
@@ -188,7 +195,7 @@ fun RoomStage() {
         bring("lock", { LockShapes.all() }, { k -> k.map { (n, m) -> m to Workshop.tileOf(when (n) { "plate", "cabinet" -> Finish.WOOD; "housing_cut" -> Finish.BRONZE_CUT; else -> Finish.BRASS }) } }) { LockExhibit(r.shop, it) }
         bring("engine", { EngineShapes.Kit() }, { k -> k.parts.flatMap { it.pieces }.map { it.mesh to Workshop.tileOf(it.finish) } + (k.quarters + k.column + k.gable + k.molecule).map { it to Workshop.TILE } }) { EngineExhibit(r.shop, it) }
         bring("watch", { WatchShapes.Kit() }, { k -> k.parts.values.flatten().map { it.mesh to Workshop.tileOf(it.finish) } + (k.coils + k.hairs).map { it to Workshop.TILE } }) { WatchExhibit(r.shop, it) }
-        for (name in listOf("bicycle", "zipper")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it) }
+        for (name in listOf("bicycle", "zipper")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Built by Claude, recorded", RECORDED) }
         bring("dome", { AskShapes.Kit() }, { k -> (k.bits + k.ring + k.dome + k.knob + k.mark).map { it to Workshop.TILE } + (k.foot to Workshop.tileOf(Finish.WOOD)) }) { AskExhibit(r.shop, it) }
         for (n in SOUNDS) { r.shop.load(n); withFrameNanos { } }
         Log.i(TAG, "room built in ${(System.nanoTime() - t0) / 1_000_000} ms")
@@ -216,7 +223,7 @@ fun RoomStage() {
             last = now
             atDome = r.shown is AskExhibit
             // for tests without a key: the bundled answer, spoken slowly by a stand-in (debuggable builds only)
-            Tuning.once("ask")?.let { name -> r.open(r.exhibits.last()); build("How does a $name work?") { heard -> Tuning.standIn(ctx, "$name.json", heard) } }
+            Tuning.once("ask")?.let { name -> r.open(r.exhibits.last()); build(if (name == "broken") "How does a broken machine work?" else "How does a $name work?", false) { heard -> Tuning.standIn(ctx, "$name.json", heard) } }
             val w = r.shown.let { if (it == null) Words("Concept Lab", "Take a thing and see how it works.") else it.words }
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
             controls = r.shown?.let { it.controls + ("Put it back" to { r.open(null) }) } ?: emptyList()
@@ -247,6 +254,7 @@ private fun Label(e: Exhibit) = Column(
 private fun Plate(inside: @Composable () -> Unit) =
     Box(Modifier.width(400.dp).clip(RoundedCornerShape(28.dp)).backgroundMaterial(true, Material.Regular).padding(28.dp)) { inside() }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Card(w: Words, visible: Boolean, controls: List<Pair<String, () -> Unit>>) {
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(450))
@@ -257,9 +265,10 @@ private fun Card(w: Words, visible: Boolean, controls: List<Pair<String, () -> U
         Text(w.title, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Text(w.body, fontSize = 23.sp)
         w.hint?.let { Text(it, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = HINT) }
+        w.small?.let { Text(it, fontSize = 15.sp) }
         // the way out stands apart from what works the machine
-        for (row in listOf(controls.dropLast(1), controls.takeLast(1))) if (row.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((name, act) in row) ButtonChip(label = { Text(name, fontSize = 19.sp) }, onClick = act)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((name, act) in controls) ButtonChip(label = { Text(name, fontSize = 19.sp, maxLines = 1) }, onClick = act)
         }
     }
 }

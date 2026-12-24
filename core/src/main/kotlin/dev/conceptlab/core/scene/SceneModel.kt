@@ -189,6 +189,48 @@ class SceneModel(val scene: Scene) {
         return mix(k[n - 1].move, k[n].move).v3() to mix(k[n - 1].turn, k[n].turn)
     }
 
+    // ---- what drives what ----
+
+    /**
+     * The way of the force: for every moving part the step at which it takes over, 0 for the part in the player's hand. Gears, chains, rods
+     * and what stands on them follow their drivers; parts that move by the drive alone come in the order in which they begin to move.
+     */
+    val force: Map<String, Int> by lazy {
+        val at = linkedMapOf(scene.drive.part to 0)
+        // begins(u): when a motion of its own first leaves its rest
+        val own = scene.parts.mapNotNull { p -> (p.move as? Motion.Keys)?.let { m ->
+            val k = m.keys
+            p.id to (k.zipWithNext().firstOrNull { (a, b) -> a.move != b.move || a.turn != b.turn }?.first?.u ?: return@mapNotNull null) } ?: if (p.move is Motion.Swings) p.id to 0f else null }
+        val order = own.map { it.second }.distinct().sorted()
+        for ((id, u) in own) at.putIfAbsent(id, 1 + order.indexOf(u) * 4 / maxOf(1, order.size - 1).coerceAtLeast(4))
+        repeat(scene.parts.size) {
+            for (p in scene.parts) if (p.id !in at) {
+                val from = when (val m = p.move) {
+                    is Motion.Meshed -> listOf(m.with)
+                    is Motion.Chained -> m.by
+                    is Motion.Rod -> listOf(m.foot.part, m.head.part)
+                    is Motion.Pushed -> listOf(m.by.part)
+                    else -> listOfNotNull(p.on) + around(p).take(1)
+                }.mapNotNull { at[it] }.minOrNull()
+                // what stands on a part moves with it, at once
+                if (from != null) at[p.id] = if (p.move == null && p.on != null) from else from + 1
+            }
+        }
+        at
+    }
+
+    /** What the check has found true, for the player to read. */
+    val proof: String by lazy {
+        fun n(count: Int, one: String, many: String) = if (count == 0) null else if (count == 1) one else "$count $many"
+        listOfNotNull(
+            n(scene.parts.count { it.move is Motion.Meshed }, "its gears mesh", "gears mesh"),
+            n(scene.parts.count { it.shape is Form.Chain }, "its chain fits", "chains fit"),
+            n(scene.parts.count { it.move is Motion.Rod && it.shape !is Form.Spring }, "its rod keeps its length", "rods keep their length"),
+            n(scene.parts.count { it.inside != null }, "one part stays in its housing", "parts stay in their housing"),
+            "nothing hangs in the air",
+        ).joinToString(", ")
+    }
+
     // ---- wheels ----
 
     fun teeth(id: String): Int = when (val f = byId.getValue(id).shape) { is Form.Gear -> f.teeth; is Form.Sprocket -> f.teeth; else -> 1 }
@@ -250,6 +292,7 @@ class SceneModel(val scene: Scene) {
     // ---- shapes ----
 
     /** The mesh of a part in metres; for a chain the whole chain, moved on by [shift] links. */
+    fun meshOrNull(p: ScenePart): Mesh? = if (p.shape is Form.Chain || p.shape is Form.Band) null else mesh(p)
     fun mesh(p: ScenePart, shift: Float = 0f): Mesh = when (val f = p.shape) {
         is Form.Block -> f.size.map { it * MM }.let { (w, h, d) -> Shapes.box(V3(0f, 0f, 0f), w, h, d, bevel(min(w, min(h, d))), min(f.round * MM, min(w, h) / 2 * 0.98f)) }
         is Form.Turned -> turned(f.profile.flat())

@@ -33,6 +33,7 @@ class LockExhibit(private val shop: Workshop, cut: Map<String, Mesh>) : Exhibit 
     override val id = "lock"
     override val question = "How does a lock know its key?"
     override val size = 1.10f
+    override val wide = 0.60f
     override val root = Entity().named("exhibit_lock")
 
     /** Everything is measured from the axis of the plug; the root is the underside of the plate. */

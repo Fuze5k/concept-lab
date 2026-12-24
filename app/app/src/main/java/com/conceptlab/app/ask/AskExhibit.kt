@@ -22,6 +22,7 @@ class AskExhibit(private val shop: Workshop, kit: AskShapes.Kit) : Exhibit {
     override val id = "ask"
     override val question = "Ask anything"
     override val size = 1.12f
+    override val wide = 0.33f
     override val root = Entity().named("exhibit_ask")
     override val words: Words? = null
 

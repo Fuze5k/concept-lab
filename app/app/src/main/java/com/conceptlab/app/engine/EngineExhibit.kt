@@ -25,6 +25,7 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     override val id = "engine"
     override val question = "How does an engine turn fire into motion?"
     override val size = 0.98f
+    override val wide = 0.40f
     override val root = Entity().named("exhibit_engine")
     private val body = Entity().named("engine_body")
 

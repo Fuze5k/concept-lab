@@ -31,6 +31,7 @@ class WatchExhibit(private val shop: Workshop, kit: WatchShapes.Kit) : Exhibit {
     override val id = "watch"
     override val question = "How does a watch keep time?"
     override val size = 1.5f
+    override val wide = 0.38f
     override val root = Entity().named("exhibit_watch")
     private val body = Entity().named("watch_body")
 
