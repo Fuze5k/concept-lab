@@ -1,0 +1,174 @@
+package dev.conceptlab.core.lock
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+enum class KeyId { STEEL, GOLD }
+
+enum class Phase { WAITING, FLYING_IN, SLIDING_IN, REFUSED, STUCK, LINING_UP, TURNING, OPEN, TURNING_BACK, SLIDING_OUT, FLYING_BACK }
+
+/** What the app should play. [step] is the pin for clicks, 0 at the keyhole. */
+sealed interface LockSound {
+    data class Pin(val step: Int) : LockSound
+    data class Chime(val step: Int) : LockSound
+    data object Refuse : LockSound
+    data object Turn : LockSound
+    data object Lift : LockSound
+}
+
+/**
+ * The lock as a machine: which key is where, how high each pin stands, how far the plug has turned. No SDK types and no clock of its
+ * own: [advance] is given the seconds that passed.
+ */
+class LockMachine {
+    var phase = Phase.WAITING; private set
+    var key: KeyId? = null; private set
+    private var next: KeyId? = null
+
+    /** Seconds in this phase. */
+    var time = 0f; private set
+
+    /** 1 on the hook, 0 in front of the keyhole. */
+    var away = 1f; private set
+
+    /** How far the key is pulled out of the lock. */
+    var slide = OUT; private set
+
+    /** Turn of the plug in degrees, positive towards the player. */
+    var turn = 0f; private set
+    val foot = FloatArray(5) { Lock.PIN_REST }
+
+    /** How far the light has run along the edge from the keyhole, 0 to 1, and how bright it still is. */
+    var line = 0f; private set
+    var lineLight = 0f; private set
+
+    /** Red of a refused turn, 0 to 1. */
+    var alarm = 0f; private set
+    private val sounds = ArrayList<LockSound>()
+
+    fun bitting(k: KeyId) = if (k == KeyId.GOLD) Lock.RIGHT_KEY else Lock.WRONG_KEY
+
+    fun splitHeight(i: Int) = foot[i] + Lock.PIN_LENGTH[i]
+
+    /** 1 when the split of pin [i] stands exactly on the edge, fading to 0 within 3 mm. */
+    fun onEdge(i: Int) = (1f - (abs(splitHeight(i) - Lock.EDGE) - 0.0004f) / 0.003f).coerceIn(0f, 1f)
+
+    fun driverFoot(i: Int) = if (abs(turn) > 5f) Lock.EDGE else splitHeight(i)
+
+    fun tap(k: KeyId?) {
+        when (phase) {
+            Phase.WAITING -> if (k != null) { key = k; enter(Phase.FLYING_IN); sounds.add(LockSound.Lift) }
+            Phase.STUCK -> { next = k.takeIf { it != key }; enter(Phase.SLIDING_OUT) }
+            Phase.OPEN -> { next = k.takeIf { it != key }; enter(Phase.TURNING_BACK); sounds.add(LockSound.Turn) }
+            else -> if (k != null && k != key) next = k
+        }
+    }
+
+    fun drainSounds(): List<LockSound> = sounds.toList().also { sounds.clear() }
+
+    fun advance(dt: Float) {
+        val before = time
+        time += dt
+        when (phase) {
+            Phase.WAITING -> Unit
+            Phase.FLYING_IN -> { away = 1f - ease(time / FLY); if (time >= FLY) enter(Phase.SLIDING_IN) }
+            Phase.SLIDING_IN -> {
+                moveKey(OUT * (1f - ease(time / SLIDE)))
+                if (time >= SLIDE + 0.35f) enter(if (key == KeyId.GOLD) Phase.LINING_UP else Phase.REFUSED)
+            }
+            Phase.REFUSED -> {
+                // two honest tries, each stopped by the pins after four degrees
+                val beat = time % 0.55f
+                turn = if (time < 1.1f) 4.2f * sin(min(1f, beat / 0.42f) * PI.toFloat()) * (1f + 0.25f * sin(beat * 75f)) else 0f
+                alarm = if (time < 1.1f) max(alarm, sin(min(1f, beat / 0.42f) * PI.toFloat())) else alarm
+                for (b in 0..1) crossed(before, b * 0.55f + 0.10f) { sounds.add(LockSound.Refuse) }
+                if (time >= 1.25f) { turn = 0f; enter(Phase.STUCK) }
+            }
+            Phase.STUCK -> { alarm = max(0.55f, alarm - dt * 0.5f); if (next != null && time > 0.6f) enter(Phase.SLIDING_OUT) }
+            Phase.LINING_UP -> {
+                line = ease(time / LIGHT)
+                lineLight = min(1f, time / 0.15f)
+                for (i in 0..4) crossed(before, LIGHT * unease((i + 0.75f) / 5.4f)) { sounds.add(LockSound.Chime(i)) }
+                if (time >= LIGHT + 0.55f) { enter(Phase.TURNING); sounds.add(LockSound.Turn) }
+            }
+            Phase.TURNING -> {
+                turn = OPEN_TURN * settle(time / TURN)
+                lineLight = max(0.35f, 1f - time / TURN * 0.65f)
+                if (time >= TURN) { turn = OPEN_TURN; enter(Phase.OPEN) }
+            }
+            Phase.OPEN -> if (next != null && time > 0.9f) { enter(Phase.TURNING_BACK); sounds.add(LockSound.Turn) }
+            Phase.TURNING_BACK -> {
+                turn = OPEN_TURN * (1f - ease(time / 0.8f))
+                lineLight = 0.35f * (1f - min(1f, time / 0.8f))
+                if (time >= 0.85f) { turn = 0f; line = 0f; enter(Phase.SLIDING_OUT) }
+            }
+            Phase.SLIDING_OUT -> {
+                alarm = max(0f, alarm - dt * 2.5f)
+                moveKey(OUT * ease(time / 1.0f))
+                if (time >= 1.0f) enter(Phase.FLYING_BACK)
+            }
+            Phase.FLYING_BACK -> {
+                away = ease(time / FLY)
+                if (time >= FLY) {
+                    away = 1f
+                    key = null
+                    enter(Phase.WAITING)
+                    next?.let { n -> next = null; tap(n) }
+                }
+            }
+        }
+    }
+
+    private fun moveKey(to: Float) {
+        val b = bitting(key ?: return)
+        for (i in foot.indices) {
+            val old = foot[i]
+            foot[i] = b.lift(i, to)
+            // a pin clicks when it drops off a tooth into a cut
+            val falling = old - foot[i] > 1e-5f
+            if (dropping[i] && !falling && b.lift(i, to) < Lock.KEY_TOP - 0.004f) sounds.add(LockSound.Pin(i))
+            dropping[i] = falling
+        }
+        slide = to
+    }
+
+    private val dropping = BooleanArray(5)
+
+    private fun enter(p: Phase) {
+        phase = p
+        time = 0f
+        if (p == Phase.WAITING) { slide = OUT; line = 0f; lineLight = 0f; alarm = 0f }
+    }
+
+    private inline fun crossed(before: Float, at: Float, then: () -> Unit) { if (before < at && time >= at) then() }
+
+    companion object {
+        /** The key stands clear of the plug here. */
+        const val OUT = 0.290f
+        const val FLY = 0.95f
+        const val SLIDE = 2.1f
+        const val LIGHT = 1.15f
+        const val TURN = 1.25f
+        const val OPEN_TURN = 72f
+
+        fun ease(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+        /** The inverse of [ease], by halving. */
+        fun unease(v: Float): Float {
+            var lo = 0f
+            var hi = 1f
+            repeat(20) { val mid = (lo + hi) / 2; if (ease(mid) < v) lo = mid else hi = mid }
+            return lo
+        }
+
+        /** Arrives with a small overshoot, like metal against a stop. */
+        fun settle(t: Float): Float {
+            val x = t.coerceIn(0f, 1f)
+            return if (x < 0.72f) ease(x / 0.72f) else ((x - 0.72f) / 0.28f).let { 1f - 0.035f * sin(it * 2f * PI.toFloat()) * exp(-3f * it) }
+        }
+    }
+}
