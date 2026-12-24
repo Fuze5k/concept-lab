@@ -83,6 +83,30 @@ def door():
     return mix(2.8, *layers)
 
 
+def valve():
+    """A valve drops onto its seat: a small dull tick."""
+    return struck(0.12, [(620, 0.8, 0.018), (1340, 0.30, 0.010), (300, 0.5, 0.026)], 0.0012)
+
+
+def spark():
+    return struck(0.10, [(1870, 0.7, 0.012), (2490, 0.3, 0.008)], 0.0010)
+
+
+def fire():
+    """The mixture burns: one round push, felt more than heard."""
+    n = int(0.55 * RATE)
+    push, phase = [], 0.0
+    for i in range(n):
+        t = i / RATE
+        phase += 2 * math.pi * (58 + 62 * math.exp(-t / 0.035)) / RATE
+        push.append(min(1.0, t / 0.005) * math.exp(-t / 0.13) * (math.sin(phase) + 0.28 * math.sin(2 * phase)))
+    return push
+
+
+def stop():
+    return struck(0.30, [(392, 0.7, 0.09), (784, 0.25, 0.05), (196, 0.5, 0.10)], 0.003)
+
+
 out = sys.argv[1]
 for i in range(5):
     save(f"{out}/pin{i}.wav", pin(i), 0.32)
@@ -91,3 +115,7 @@ save(f"{out}/refuse.wav", refuse(), 0.45)
 save(f"{out}/turn.wav", turn(), 0.60)
 save(f"{out}/lift.wav", lift(), 0.14)
 save(f"{out}/door.wav", door(), 0.34)
+save(f"{out}/valve.wav", valve(), 0.12)
+save(f"{out}/spark.wav", spark(), 0.08)
+save(f"{out}/fire.wav", fire(), 0.42)
+save(f"{out}/stop.wav", stop(), 0.20)

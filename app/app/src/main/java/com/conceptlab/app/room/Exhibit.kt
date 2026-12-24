@@ -29,6 +29,9 @@ interface Exhibit {
 
     /** True when this thing can be taken by hand; [drag] then gets metres from where it was taken: right, up, towards the player. */
     fun take(part: Entity?): Boolean = false
+
+    /** Where he took it, in the exhibit's own metres from the middle of its plate: right and up. */
+    fun takenAt(x: Float, y: Float) = Unit
     fun drag(x: Float, y: Float, z: Float) = Unit
     fun letGo() = Unit
 

@@ -1,5 +1,8 @@
 package dev.conceptlab.core.preview
 
+import dev.conceptlab.core.engine.Engine
+import dev.conceptlab.core.engine.EngineShapes
+import dev.conceptlab.core.engine.Stroke
 import dev.conceptlab.core.lock.KeyId
 import dev.conceptlab.core.lock.Lock
 import dev.conceptlab.core.lock.LockMachine
@@ -15,6 +18,7 @@ fun main(args: Array<String>) {
     val dir = File(args[0]).also { it.mkdirs() }
     when (args[1]) {
         "lock" -> lock(dir)
+        "engine" -> engine(dir)
     }
 }
 
@@ -59,4 +63,25 @@ private fun lock(dir: File) {
     run(KeyId.STEEL, 6f, "1-wrong", true)
     run(KeyId.GOLD, 5.2f, "2-ready", true)
     run(KeyId.GOLD, 12f, "3-open")
+}
+
+private fun engine(dir: File) {
+    val parts = EngineShapes.parts()
+    println("pieces ${parts.size}, triangles ${parts.sumOf { it.piece.mesh.triangles }}")
+    val column = EngineShapes.column()
+    val gable = EngineShapes.gable()
+    val ball = EngineShapes.molecule()
+    fun draw(a: Float, name: String, cv: Canvas) {
+        for (p in parts) cv.draw(p.piece, p.pose?.invoke(a) ?: Pose())
+        for (s in Stroke.entries) cv.draw(EngineShapes.quarter(s), EngineShapes.COLOURS[s.ordinal])
+        val g = Engine.gas(a)
+        for (i in 0 until Engine.MOLECULES) Engine.molecule(i, a)?.let { (v, k) -> cv.draw(ball, if (Engine.turn(a) in 545f..720f || v.x > 0.05f) 0x8D8781 else if (v.x < -0.05f) 0x4FB4FF else g.rgb, Pose(v, scale = V3(k, k, k)), glow = true) }
+        val c = Engine.crown(a)
+        cv.draw(column, g.rgb, Pose(V3(0f, c, 0f), scale = V3(1f, Engine.DECK - c, 1f)), g.thick, true)
+        cv.draw(gable, g.rgb, Pose(), g.thick, true)
+        cv.save(File(dir, "$name.png"))
+    }
+    for (a in listOf(60f, 120f, 270f, 345f, 385f, 440f, 600f, 660f)) draw(a, "e%03d".format(a.toInt()), Canvas(620, 860, V3(0f, 0.16f, 0.95f), V3(0f, 0.10f, 0f), 36f))
+    draw(110f, "side", Canvas(1000, 1000, V3(0.55f, 0.25f, 0.70f), V3(0f, 0.09f, -0.03f), 38f))
+    draw(110f, "back", Canvas(1000, 1000, V3(-0.62f, 0.25f, -0.70f), V3(0f, 0.09f, -0.03f), 38f))
 }

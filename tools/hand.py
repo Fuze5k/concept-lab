@@ -10,8 +10,9 @@ import sys
 import time
 import uuid
 
-# Measured on 2026-12-24 from the app's log of hits and drags: the emulated controller is held 26 cm in front of the head.
-HOME = (0.0, 1.56, -0.256)
+# Measured on 2026-12-24 from the app's log of hits and drags: the emulated controller is held 26 cm in front of
+# the head and 9 cm above the camera.
+HOME = (-0.032, 1.65, -0.256)
 TAN_HALF = math.tan(math.radians(40))
 TABLE = (0.0, 1.26, -1.0)  # Room.kt
 
@@ -20,8 +21,14 @@ def lock(x, y, z):
     return tuple(t + 1.10 * v for t, v in zip(TABLE, (x, y + 0.18, z)))
 
 
+def engine(x, y, z):
+    return tuple(t + 0.98 * v for t, v in zip(TABLE, (x, y, z)))
+
+
 PLACES = {"key_steel": lock(0.284, 0.0, -0.062), "key_gold": lock(0.386, 0.0, -0.062), "bow": lock(0.185, -0.005, 0.0), "lock": lock(0.0, 0.0, 0.04),
-          "shelf0": (0.0, 1.33, -0.98)}
+          "shelf0": (0.0, 1.33, -0.98), "wheel_right": engine(0.137, 0.195, -0.015), "wheel_top": engine(0.0, 0.34, -0.015),
+          "dial_intake": engine(0.024, 0.086, 0.125), "dial_compression": engine(0.024, 0.056, 0.140),
+          "dial_power": engine(-0.024, 0.056, 0.140), "dial_exhaust": engine(-0.024, 0.086, 0.125)}
 
 
 def read(s, n):

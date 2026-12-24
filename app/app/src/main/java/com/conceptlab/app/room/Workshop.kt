@@ -32,6 +32,8 @@ import com.pico.spatial.core.math.Vector2
 import com.pico.spatial.core.math.Vector3
 import dev.conceptlab.core.shape.Finish
 import dev.conceptlab.core.shape.Mesh
+import dev.conceptlab.core.shape.Moving
+import dev.conceptlab.core.shape.grouped
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
@@ -66,10 +68,19 @@ class Workshop(private val soundNames: List<String>) {
     /** One material for all things of this finish. Do not change it: take [own] for that. */
     fun of(f: Finish): PhysicallyBasedMaterial = shared.getOrPut(f) { own(f) }
 
+    private val made = ArrayList<Material>()
+
+    /** Everything made since [mark] is freed: for exhibits that come and go. */
+    fun mark() = made.size
+    fun free(from: Int, to: Int) { for (i in from until to) runCatching { made[i].close() } }
+
     fun own(f: Finish, rgb: Int = f.rgb): PhysicallyBasedMaterial {
         val m = PhysicallyBasedMaterial.create(if (f == Finish.GLASS) BlendingMode.TRANSPARENT else BlendingMode.OPAQUE)
         // the walnut picture carries its own colour
-        m.setBaseColor(if (f == Finish.WOOD) Color4(1f, 1f, 1f, 1f) else colour(rgb, if (f == Finish.GLASS) 0.24f else 1f))
+        // the renderer frees a material as soon as nothing wears it, and ours change clothes
+        m.toGlobal()
+        made.add(m)
+        m.setBaseColor(when { f == Finish.WOOD -> Color4(1f, 1f, 1f, 1f); f.metal -> plain(rgb); else -> colour(rgb, if (f == Finish.GLASS) 0.24f else 1f) })
         when {
             f == Finish.WOOD -> m.setBaseColorTexture(walnut)
             f.name.endsWith("_CUT") || f == Finish.BLUED -> m.setBaseColorTexture(sawn)
@@ -93,6 +104,16 @@ class Workshop(private val soundNames: List<String>) {
 
     fun part(name: String, m: Mesh, material: Material, tile: Float = TILE) = Entity().named(name).also { dress(it, mesh(m, name, tile), material) }
 
+    class Mover(val entity: Entity, val pose: (Float) -> Pose)
+
+    /** Builds a machine under [into] and returns what has to be moved, one entity for all that moves together. */
+    fun assemble(parts: List<Moving>, into: Entity): List<Mover> = parts.grouped().mapNotNull { g ->
+        val made = g.pieces.map { p -> part(p.name, p.mesh, if (p.rgb == p.finish.rgb) of(p.finish) else own(p.finish, p.rgb), tileOf(p.finish)) }
+        val one = made.singleOrNull() ?: Entity().named("group_${g.pieces[0].name}").also { e -> made.forEach { e.addChild(it) } }
+        into.addChild(one)
+        g.pose?.let { Mover(one, it) }
+    }
+
     fun dress(e: Entity, mesh: MeshResource, material: Material, shadow: Boolean = true) {
         e.components.set(ModelComponent(mesh, material))
         if (shadow) e.components.set(DynamicShadowComponent(true, true, false))
@@ -104,10 +125,19 @@ class Workshop(private val soundNames: List<String>) {
     /** A soft light painted on a flat square that looks along +z, 1 by 1 metre before scaling. */
     fun glow(long: Boolean): Pair<Entity, UnlitMaterial> {
         val m = UnlitMaterial.create(BlendingMode.TRANSPARENT).also {
-            it.setBaseColorTexture(if (long) band else spot); it.setDepthWrite(false); it.setCullingMode(MaterialCullingMode.NONE)
+            it.toGlobal(); made.add(it); it.setBaseColorTexture(if (long) band else spot); it.setDepthWrite(false); it.setCullingMode(MaterialCullingMode.NONE)
         }
         return Entity().named(if (long) "band" else "spot").also { it.components.set(ModelComponent(square, m)) } to m
     }
+
+    /** A mist or flame: see-through and shining by itself, so it can be brighter than white. */
+    fun shining(picture: Boolean): PhysicallyBasedMaterial = PhysicallyBasedMaterial.create(BlendingMode.TRANSPARENT).also {
+        it.toGlobal(); made.add(it)
+        if (picture) { it.setBaseColorTexture(spot); it.setCullingMode(MaterialCullingMode.NONE) }
+        it.setDepthWrite(false); it.setMetallic(0f); it.setRoughness(1f)
+    }
+
+    fun blaze(): Pair<Entity, PhysicallyBasedMaterial> = shining(true).let { m -> Entity().named("blaze").also { it.components.set(ModelComponent(square, m)) } to m }
 
     fun touchable(e: Entity, size: Vector3, middle: Vector3, hover: Boolean = false) {
         val shape = ShapeResource.createBox(size).offsetByTranslation(middle)
@@ -137,7 +167,7 @@ class Workshop(private val soundNames: List<String>) {
         Log.i(TAG, "sound $name ${if (playing != null) "started" else "missing"}")
     }
 
-    fun close() { sounds.values.forEach { it.close() } }
+    fun close() { free(0, made.size); sounds.values.forEach { it.close() } }
 
     // ---- light ----
 
@@ -177,10 +207,13 @@ class Workshop(private val soundNames: List<String>) {
     companion object {
         const val TILE = 0.12f
 
-        /** An sRGB colour as the renderer counts it. */
+        /** A screen colour in the renderer's linear light. */
         fun colour(rgb: Int, alpha: Float = 1f): Color4 {
-            fun ch(s: Int) = (rgb shr s and 255) / 255f
+            fun ch(s: Int) = ((rgb shr s and 255) / 255f).pow(2.2f)
             return Color4(ch(16), ch(8), ch(0), alpha)
         }
+
+        /** The numbers as they are: metals were matched by eye this way. */
+        fun plain(rgb: Int) = Color4((rgb shr 16 and 255) / 255f, (rgb shr 8 and 255) / 255f, (rgb and 255) / 255f, 1f)
     }
 }

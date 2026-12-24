@@ -72,7 +72,7 @@ class LockExhibit(private val shop: Workshop) : Exhibit {
         plug.addChild(shop.part("tail", LockShapes.tail(), Finish.STEEL))
         body.addChild(plug)
         body.addChild(bolt)
-        door.addChild(shop.part("door_leaf", LockShapes.door(), shop.own(Finish.ENAMEL, 0x0C3F44)))
+        door.addChild(shop.part("door_leaf", LockShapes.door(), shop.own(Finish.ENAMEL, 0x2F7378)))
         door.addChild(shop.part("door_trim", LockShapes.doorTrim(), Finish.BRASS))
         body.addChild(door)
         body.addChild(stoneEntity)

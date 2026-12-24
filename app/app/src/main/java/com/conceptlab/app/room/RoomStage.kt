@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.conceptlab.app.engine.EngineExhibit
 import com.conceptlab.app.lock.LockExhibit
 import com.pico.spatial.ui.design.ButtonChip
 import com.pico.spatial.ui.design.Text
@@ -39,7 +40,7 @@ import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
 
-private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door")
+private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop")
 
 /** The whole app: a table in the room, things on it, one card. */
 @Composable
@@ -64,25 +65,29 @@ fun RoomStage() {
             var z = 0f
             detectSpatialDragGesture(
                 ctx, TargetEntity.any(),
-                onDragStart = { _, v ->
-                    held = room?.shown?.take(v.targetEntity) == true
+                onDragStart = { at, v ->
+                    val e = room?.shown
+                    held = e?.take(v.targetEntity) == true
+                    if (held) e?.takenAt((at.x - MIDDLE_X) / PER_METRE / e.size, (MIDDLE_Y - at.y) / PER_METRE / e.size)
                     x = 0f; y = 0f; z = 0f
-                    Log.i(TAG, "drag from ${v.targetEntity?.getName()}: ${if (held) "held" else "not held"} hand ${v.inputDevicePose?.rawPosition}")
+                    Log.i(TAG, "drag from ${v.targetEntity?.getName()} at ${at.x} ${at.y}: ${if (held) "held" else "not held"}")
                 },
                 onDragEnd = { if (held) room?.shown?.letGo(); held = false; Log.i(TAG, "drag end $x $y $z") },
                 onDragCancel = { if (held) room?.shown?.letGo(); held = false },
                 onDrag = { v ->
                     x += v.dragAmount.x; y -= v.dragAmount.y; z += v.dragAmount.z
-                    if (held) room?.shown?.drag(x / PER_METRE, y / PER_METRE, z / PER_METRE)
+                    if (held) room?.shown?.let { e -> (PER_METRE * e.size).let { k -> e.drag(x / k, y / k, z / k) } }
                 },
             )
         },
         initial = { content, attachments ->
             Tuning.start(ctx)
             val t0 = System.nanoTime()
-            val shop = Workshop(SOUNDS)
-            val r = Room(shop)
-            r.add(LockExhibit(shop))
+            fun <T> timed(what: String, make: () -> T): T { val t = System.nanoTime(); return make().also { Log.i(TAG, "$what in ${(System.nanoTime() - t) / 1_000_000} ms") } }
+            val shop = timed("workshop") { Workshop(SOUNDS) }
+            val r = timed("table") { Room(shop) }
+            r.add(timed("lock") { LockExhibit(shop) })
+            r.add(timed("engine") { EngineExhibit(shop) })
             content.addEntity(r.root)
             attachments.entity("card")?.let { card ->
                 card.place(Pose(V3(-0.42f, Room.TABLE_Y + 0.47f, Room.TABLE_Z - 0.04f), Q.y(16f)))
@@ -123,8 +128,10 @@ fun RoomStage() {
     DisposableEffect(Unit) { onDispose { room?.close(); room = null } }
 }
 
-/** Pixels of the SDK's drag amounts in one metre. */
+// The view's own pixels, measured from its hits: how many make a metre, and where the middle of the table's top is.
 private const val PER_METRE = 2500f
+private const val MIDDLE_X = 1280f
+private const val MIDDLE_Y = -3405f + (1.65f - Room.TABLE_Y) * PER_METRE
 
 @Composable
 private fun Card(w: Words, visible: Boolean, controls: List<Pair<String, () -> Unit>>) {

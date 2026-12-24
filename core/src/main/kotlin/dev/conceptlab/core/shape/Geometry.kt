@@ -134,6 +134,19 @@ enum class Finish(val rgb: Int, val metal: Boolean = true, val rough: Float = 0.
 /** One solid thing of one material. */
 class Piece(val name: String, val mesh: Mesh, val finish: Finish, val rgb: Int = finish.rgb)
 
+/** A piece and where it is at a given turn of its machine; without [pose] it never moves. */
+class Moving(val piece: Piece, val pose: ((Float) -> Pose)? = null)
+
+/** Things that always move together, as few pieces as possible: one for each material. */
+class Group(val pieces: List<Piece>, val pose: ((Float) -> Pose)?)
+
+/** Joins pieces that share a motion (the same function object) and a material. */
+fun List<Moving>.grouped(): List<Group> = groupBy { it.pose }.map { (pose, all) ->
+    Group(all.map { it.piece }.groupBy { it.finish to it.rgb }.map { (coat, same) ->
+        if (same.size == 1) same[0] else Piece(same[0].name + "_and", Mesh().also { m -> same.forEach { m.add(it.mesh) } }, coat.first, coat.second)
+    }, pose)
+}
+
 object Shapes {
     private const val SMOOTH = 0.80f // cosine of about 37 degrees: flatter joints are shaded round, sharper ones stay edges
 
