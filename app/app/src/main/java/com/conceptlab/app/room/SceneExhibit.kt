@@ -1,0 +1,225 @@
+package com.conceptlab.app.room
+
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.ModelComponent
+import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
+import com.pico.spatial.core.math.Color4
+import com.pico.spatial.core.math.Vector3
+import dev.conceptlab.core.scene.Coat
+import dev.conceptlab.core.scene.DriveKind
+import dev.conceptlab.core.scene.Form
+import dev.conceptlab.core.scene.Item
+import dev.conceptlab.core.scene.SceneModel
+import dev.conceptlab.core.scene.ScenePart
+import dev.conceptlab.core.scene.ScenePlayer
+import dev.conceptlab.core.scene.finish
+import dev.conceptlab.core.scene.rgb
+import dev.conceptlab.core.shape.Finish
+import dev.conceptlab.core.shape.Furniture
+import dev.conceptlab.core.shape.Mesh
+import dev.conceptlab.core.shape.Pose
+import dev.conceptlab.core.shape.Shapes
+import dev.conceptlab.core.shape.V3
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/** The shapes of a scene, worked out ahead: needs no renderer, so it runs beside the main thread. */
+class SceneKit(val model: SceneModel) {
+    private val loose = model.scene.parts.filter { it.shape !is Form.Chain }
+    val meshes: Map<String, Mesh> = loose.associate { it.id to model.mesh(it) }
+    val boxes: Map<String, Pair<V3, V3>> = meshes.mapValues { (_, m) -> SceneModel.box(m, Pose()) }
+    val links: Map<String, List<Mesh>> = model.scene.parts.filter { it.shape is Form.Chain }.associate { it.id to listOf(model.link(it, true), model.link(it, false)) }
+
+    /** How tall and wide it stands, in metres. */
+    val height: Float
+    val width: Float
+    /** How far to the side it stands on the wood. */
+    val foot: Float
+
+    init {
+        val poses = model.poses(model.start())
+        var high = 0f
+        var wide = 0f
+        var low = 0f
+        for (i in model.items) boxes[i.part.id]?.let { (lo, hi) ->
+            for (n in 0..7) poses[i.index].at(V3(if (n and 1 == 0) lo.x else hi.x, if (n and 2 == 0) lo.y else hi.y, if (n and 4 == 0) lo.z else hi.z)).let { high = max(high, it.y); wide = max(wide, abs(it.x)); if (it.y < 0.02f) low = max(low, abs(it.x)) }
+        }
+        height = high
+        width = 2 * wide
+        foot = low
+    }
+}
+
+/** A machine that Claude described, standing on the table like the hand-made ones. */
+class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, override val id: String = kit.model.scene.id) : Exhibit {
+    private val model = kit.model
+    private val scene = model.scene
+    val player = ScenePlayer(model)
+    override val question = scene.question
+    override val root = Entity().named("exhibit_$id")
+    override val size = min(1.1f, min(0.50f / (kit.height + SLAB), 0.66f / max(kit.width, 0.40f)))
+    private val body = Entity().named("scene_body")
+
+    /** What a part wears: plain, and when a step names it, shining or as glass. */
+    private inner class Coats(p: ScenePart) {
+        val named = scene.steps.any { p.id in it.look }
+        val plain = if (named) shop.own(p.finish.finish, paint(p)) else common(p)
+        val glass = if (scene.steps.any { p.id in it.glass }) shop.own(Finish.GLASS, p.rgb) else null
+        val light = Workshop.colour(p.rgb)
+    }
+
+    private val shared = HashMap<Pair<Finish, Int>, PhysicallyBasedMaterial>()
+    private fun common(p: ScenePart) = p.finish.finish.let { f -> if (p.rgb == f.rgb) shop.of(f) else shared.getOrPut(f to p.rgb) { shop.own(f, paint(p)) } }
+
+    /** Models like deep colours; in a room they would be black. */
+    private fun paint(p: ScenePart): Int {
+        val ch = listOf(16, 8, 0).map { p.rgb shr it and 255 }
+        val k = if (p.finish.finish.metal) 1f else (175f / ch.max().coerceAtLeast(1)).coerceIn(1f, 1.6f)
+        return ch.fold(0) { all, c -> (all shl 8) or (c * k).toInt().coerceAtMost(255) }
+    }
+
+    private val coats = scene.parts.associate { it.id to Coats(it) }
+    private val things = arrayOfNulls<Entity>(model.items.size)
+
+    private class Chain(val part: ScenePart, val whole: Entity, val links: List<Entity>)
+    private val chains = ArrayList<Chain>()
+    private class Beads(val id: String, val path: List<V3>, val seconds: Float, val beads: List<Entity>, val length: Float)
+    private val flows: List<Beads>
+
+    private var dressed = -1
+    private var drawn = Float.NaN
+    private var clock = 0f
+
+    /** The part he touched, and how long its words stay. */
+    private var asked: ScenePart? = null
+    private var stays = 0f
+
+    init {
+        root.addChild(shop.part("slab", Furniture.slab(maxOf(0.34f, 2 * kit.foot + 0.07f, kit.width * 0.78f), 0.25f, 0.11f, SLAB, 0.0045f).moved(V3(0f, SLAB, 0f)), Finish.WOOD))
+        root.addChild(body)
+        body.place(Vector3(0f, SLAB, 0f))
+        // behind everything: a place to take hold of that is not a part
+        val behind = Entity().named("scene_touch")
+        shop.touchable(behind, Vector3(max(0.5f, kit.width), max(0.3f, kit.height), 0.02f), Vector3(0f, max(0.3f, kit.height) / 2, -0.13f))
+        body.addChild(behind)
+        val cut = kit.meshes.mapValues { (id, m) -> model.byId.getValue(id).finish.finish.let { f -> shop.mesh(m, id, shop.tileOf(f)) } }
+        for (i in model.items) {
+            val p = i.part
+            if (p.shape is Form.Chain) continue
+            val e = Entity().named(p.id)
+            shop.dress(e, cut.getValue(p.id), coats.getValue(p.id).plain, shadow = p.finish != Coat.GLASS && p.finish != Coat.LIGHT)
+            val (lo, hi) = kit.boxes.getValue(p.id)
+            if (p.shape !is Form.Band) {
+                val room = if (p.id == scene.drive.part) 0.020f else 0.004f
+                shop.touchable(e, (hi - lo).let { Vector3(it.x + room, it.y + room, it.z + room) }, ((hi + lo) * 0.5f).sdk(), hover = p.id == scene.drive.part)
+            }
+            things[i.index] = e
+            body.addChild(e)
+        }
+        for ((id, two) in kit.links) {
+            val p = model.byId.getValue(id)
+            val meshes = two.mapIndexed { n, m -> shop.mesh(m, "${id}_$n") }
+            val whole = Entity().named(id)
+            val links = List(model.loop(p).links) { n -> Entity().named("${id}_link").also { shop.dress(it, meshes[n % 2], coats.getValue(id).plain, shadow = false); whole.addChild(it) } }
+            body.addChild(whole)
+            chains.add(Chain(p, whole, links))
+        }
+        val bead = shop.mesh(Shapes.turned(Shapes.arc(0f, 0f, 0.0048f, -90f, 90f, 8), steps = 12), "bead")
+        flows = scene.flows.map { f ->
+            val rgb = f.color.drop(1).toInt(16)
+            val coat = shop.own(Finish.LIGHT, rgb).also { it.setEmissiveColor(Workshop.colour(rgb).let { c -> Color4(c.red * 1.5f, c.green * 1.5f, c.blue * 1.5f, 1f) }) }
+            val path = f.path.map { V3(it[0], it[1], it[2]) * 0.001f }
+            Beads(f.id, path, f.seconds, List(f.beads) { Entity().named("bead").also { shop.dress(it, bead, coat, shadow = false); body.addChild(it) } }, path.zipWithNext().sumOf { (a, b) -> (b - a).length().toDouble() }.toFloat())
+        }
+        tick(0f)
+    }
+
+    override fun tick(dt: Float) {
+        clock += dt
+        if (stays > 0f) { stays -= dt; if (stays <= 0f) asked = null }
+        player.advance(dt)
+        if (dressed != player.step) dress(player.step)
+        shine()
+        for (f in flows) if (f.id in scene.steps[player.step].flows) run(f)
+        if (player.state.u == drawn) return
+        drawn = player.state.u
+        val poses = model.poses(player.state)
+        for (i in model.items) things[i.index]?.takeIf { it.enabled }?.place(poses[i.index])
+        for (c in chains) if (c.whole.enabled) model.loop(c.part).poses(model.run(c.part, player.state)).forEachIndexed { n, at -> c.links[n].place(at) }
+    }
+
+    /** What exists in this step, and what is made of glass in it. */
+    private fun dress(step: Int) {
+        dressed = step
+        drawn = Float.NaN
+        val s = scene.steps[step]
+        for (i in model.items) things[i.index]?.let { e -> e.enabled = model.shown(i, step); wear(e, i.part, i.part.id in s.glass) }
+        for (c in chains) { c.whole.enabled = model.shown(c.part, step); c.links.forEach { wear(it, c.part, c.part.id in s.glass) } }
+        for (f in flows) f.beads.forEach { it.enabled = f.id in s.flows }
+    }
+
+    private fun wear(e: Entity, p: ScenePart, glass: Boolean) {
+        val c = coats.getValue(p.id)
+        if (c.glass != null) e.components.get(ModelComponent::class.java)?.let { it.materials[0] = if (glass) c.glass else c.plain }
+    }
+
+    /** What the step speaks of glows up twice and keeps a little of it. */
+    private fun shine() {
+        val t = player.time
+        val pulse = if (t < 2.4f) 0.5f - 0.5f * kotlin.math.cos(t / 2.4f * 4 * PI.toFloat()) else 0f
+        val s = scene.steps[player.step]
+        for ((id, c) in coats) if (c.named) {
+            val k = if (id in s.look) 0.10f + 0.55f * pulse else 0f
+            c.plain.setEmissiveColor(Color4(c.light.red * k, c.light.green * k, c.light.blue * k, 1f))
+        }
+        asked?.let { p -> coats.getValue(p.id).let { c -> if (c.named) { val k = 0.35f * exp(-(TALK - stays)); c.plain.setEmissiveColor(Color4(c.light.red * k, c.light.green * k, c.light.blue * k, 1f)) } } }
+    }
+
+    private fun run(f: Beads) = f.beads.forEachIndexed { n, e ->
+        val t = (clock / f.seconds + n / f.beads.size.toFloat()).mod(1f)
+        var left = t * f.length
+        var at = f.path.last()
+        for ((a, b) in f.path.zipWithNext()) { val l = (b - a).length(); if (left <= l) { at = a + (b - a) * (left / l); break }; left -= l }
+        // they grow in and shrink out at the ends of the path
+        val size = min(1f, 6f * min(t, 1f - t) + 0.05f)
+        e.place(at.sdk(), scale = Vector3(size, size, size))
+    }
+
+    override fun tap(part: Entity?) {
+        asked = model.byId[part?.getName().orEmpty().removeSuffix("_link")]
+        stays = if (asked == null) 0f else TALK
+        if (asked == null) player.runOrStop()
+    }
+
+    private var hold: String? = null
+    private var grip = V3(0f, 0f, 0f)
+    override fun take(part: Entity?): Boolean { hold = part?.getName()?.takeIf { it in model.byId }; return true }
+    override fun takenAt(x: Float, y: Float) { grip = V3(x, y - SLAB, 0f) * 1000f; asked = null; player.grab(hold, grip) }
+    override fun drag(x: Float, y: Float, z: Float) = player.pull(grip + V3(x, y, z) * 1000f)
+    override fun letGo() = player.letGo()
+
+    override val controls: List<Pair<String, () -> Unit>>
+        get() = listOfNotNull(
+            if (player.step > 0) "Back" to { asked = null; player.go(player.step - 1) } else null,
+            if (player.step < scene.steps.lastIndex) "Next" to { asked = null; player.go(player.step + 1) } else null,
+            (if (player.mode == ScenePlayer.Mode.RUNNING) "Stop" else "Let it run") to { player.runOrStop() },
+        )
+
+    override val words: Words
+        get() = asked?.let { Words(it.name, it.info) } ?: scene.steps[player.step].let {
+            Words("${player.step + 1}  ${it.title}", it.text, if (!player.fresh) null else if (scene.drive.kind == DriveKind.TURN) "Take a wheel and turn it" else "Take the ${model.byId.getValue(scene.drive.part).name.lowercase()} and move it")
+        }
+
+    override val dusk get() = if (scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f
+    override fun rest() { player.reset(); asked = null; dressed = -1; drawn = Float.NaN; tick(0f) }
+
+    companion object {
+        /** Its wooden stand, in metres. */
+        const val SLAB = 0.030f
+        private const val TALK = 7f
+    }
+}

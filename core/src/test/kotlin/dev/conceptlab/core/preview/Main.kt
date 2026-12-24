@@ -7,6 +7,14 @@ import dev.conceptlab.core.lock.KeyId
 import dev.conceptlab.core.lock.Lock
 import dev.conceptlab.core.lock.LockMachine
 import dev.conceptlab.core.lock.LockShapes
+import dev.conceptlab.core.scene.Form
+import dev.conceptlab.core.scene.DriveKind
+import dev.conceptlab.core.scene.Item
+import dev.conceptlab.core.scene.SceneCheck
+import dev.conceptlab.core.scene.SceneModel
+import dev.conceptlab.core.scene.SceneResult
+import dev.conceptlab.core.scene.finish
+import dev.conceptlab.core.scene.rgb
 import dev.conceptlab.core.shape.Finish
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
@@ -19,6 +27,10 @@ fun main(args: Array<String>) {
     when (args[1]) {
         "lock" -> lock(dir)
         "engine" -> engine(dir)
+        // the exact text the app sends: prompt FORMAT.md example.json "topic"
+        "prompt" -> File(dir, "prompt.txt").writeText(dev.conceptlab.core.scene.ScenePrompt.system(File(args[2]).readText(), File(args[3]).readText()) + "\n\n=== USER ===\n" + dev.conceptlab.core.scene.ScenePrompt.ask(args[4]))
+        "check" -> args.drop(2).forEach { f -> check(File(f)) }
+        "scene" -> args.drop(2).forEach { f -> check(File(f))?.let { scene(dir, File(f).nameWithoutExtension, it) } }
     }
 }
 
@@ -84,4 +96,36 @@ private fun engine(dir: File) {
     for (a in listOf(60f, 120f, 270f, 345f, 385f, 440f, 600f, 660f)) draw(a, "e%03d".format(a.toInt()), Canvas(620, 860, V3(0f, 0.16f, 0.95f), V3(0f, 0.10f, 0f), 36f))
     draw(110f, "side", Canvas(1000, 1000, V3(0.55f, 0.25f, 0.70f), V3(0f, 0.09f, -0.03f), 38f))
     draw(110f, "back", Canvas(1000, 1000, V3(-0.62f, 0.25f, -0.70f), V3(0f, 0.09f, -0.03f), 38f))
+}
+
+/** Prints what is wrong, in the words that would go back to the model. */
+private fun check(file: File): SceneModel? = when (val r = SceneCheck.read(file.readText())) {
+    is SceneResult.Ok -> r.model.also { println("${file.name}: ok, ${it.scene.parts.size} parts, ${it.items.size} things, ${it.triangles} triangles") }
+    is SceneResult.Bad -> { println("${file.name}: ${r.issues.size} problems\n" + dev.conceptlab.core.scene.ScenePrompt.repair(r.issues)); null }
+}
+
+private fun scene(dir: File, name: String, m: SceneModel) {
+    val meshes = m.scene.parts.associate { it.id to m.mesh(it) }
+    fun draw(u: Float, step: Int, file: String, cv: Canvas) {
+        var s = m.start()
+        for (i in 1..20) s = m.move(s, u * i / 20f, step)
+        val poses = m.poses(s)
+        val glass = m.scene.steps[step].glass
+        fun one(i: Item) {
+            val p = i.part
+            if (!m.shown(i, step)) return
+            val loop = p.shape is Form.Chain || p.shape is Form.Band
+            val mesh = if (p.shape is Form.Chain) m.mesh(p, m.run(p, s)) else meshes.getValue(p.id)
+            cv.draw(mesh, p.rgb, if (loop) Pose() else poses[i.index], if (p.id in glass || p.finish.finish == Finish.GLASS) 0.3f else 1f, p.finish.finish == Finish.LIGHT)
+        }
+        m.items.filter { it.part.id !in glass && it.part.finish.finish != Finish.GLASS }.forEach(::one)
+        m.items.filter { it.part.id in glass || it.part.finish.finish == Finish.GLASS }.forEach(::one)
+        cv.draw(dev.conceptlab.core.shape.Furniture.slab(0.56f, 0.26f, 0.12f, 0.03f, 0.0045f), Finish.WOOD.rgb)
+        cv.save(File(dir, "$name-$file.png"))
+    }
+    m.scene.steps.forEachIndexed { i, t ->
+        val u = if (m.scene.drive.kind == DriveKind.SLIDE) t.play!!.let { (it[0] + it[1]) / 2 } else 0.3f + i * 0.37f
+        draw(u, i, "step${i + 1}", Canvas(760, 760, V3(0.04f, 0.30f, 0.90f), V3(0f, 0.19f, 0f), 34f))
+    }
+    draw(0.5f, 0, "side", Canvas(760, 760, V3(0.62f, 0.38f, 0.66f), V3(0f, 0.18f, 0f), 34f))
 }

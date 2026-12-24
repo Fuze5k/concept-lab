@@ -32,3 +32,18 @@ Task: turn the core into a spatial app and see it run.
 - Judged screenshots: text was too small for a 1080p capture, the model hung over the panel edge and the nav buttons scrolled out of
   view; fixed all three, then recorded the demo by script (`tools/demo-drive.sh`) so the footage is the real app on the emulator.
 - Added a rule found by reasoning, not by a crash: a model answer that arrives after the user left the live screen is dropped (test added).
+
+## 2026-12-24 - version 2, on a branch: machines on a table
+Tool: Claude Code with Claude Opus 5.6. Reason: a strict review of the submitted version found a flat panel, no light, no sound, and
+mechanisms that were wrong (a rod that hung clear of its crank, gas that passed through the piston).
+- Lock and engine: drawn and moved by plain Kotlin that is tested without a headset. The engine test walks all 720 degrees of the crank:
+  the rod stays on both pins, valves never touch the piston, gas moves only through open valves.
+- New scene format `conceptlab/2` (spec/FORMAT.md): turned parts, sawn-open shells, plates, gears, chains, tubes, springs, and motion that
+  one part passes on to another. The checker works out the mechanics and refuses gears that do not mesh, rods that would stretch and parts
+  that hang in the air; its messages go back to the model.
+- The two bundled scenes, `concepts/zipper.json` and `concepts/bicycle.json`, were written by Claude Sonnet running as a subagent of
+  Claude Code (reasoning effort high) on a subscription, not through the paid API that the app itself calls. Each agent could only read the
+  request and write its answer; the exact requests are in `spec/requests/`. Both files are the first replies, unedited.
+- Honest detail: the checker first refused both replies, one fault each. Both faults were in our own shape code (a chain wheel with a
+  legal hole that could not be cut, a round bar's end that reached 5 mm too low), so the code was corrected and not the replies. A test now
+  cuts every legal wheel. Two topics are a small sample: how often a first reply passes on other topics was not measured.

@@ -1,0 +1,32 @@
+{
+ "format": "conceptlab/2",
+ "id": "piston-pump",
+ "title": "Piston pump",
+ "question": "How does a pump lift water?",
+ "summary": "A crank moves a piston up and down. Two flap valves let the water through one way only, so every stroke lifts it a little higher.",
+ "drive": {"kind": "turn", "part": "pinion", "seconds": 2.4},
+ "parts": [
+  {"id": "post", "name": "Frame", "info": "Holds both gears and the cylinder in line.", "finish": "iron", "at": [0, 0, -34], "shape": {"type": "plate", "thick": 10, "smooth": false, "outline": [[-95, 0], [95, 0], [95, 10], [40, 22], [24, 120], [24, 300], [72, 318], [150, 318], [150, 342], [-24, 342], [-24, 120], [-40, 22], [-95, 10]], "holes": [{"at": [0, 200], "r": 9}]}},
+  {"id": "wheel_axle", "name": "Axle", "info": "The big gear turns on it.", "finish": "steel", "at": [0, 330, -20], "shape": {"type": "disc", "r": 7, "thick": 44}},
+  {"id": "pinion_axle", "name": "Small axle", "info": "The small gear turns on it.", "finish": "steel", "at": [108, 330, -20], "shape": {"type": "disc", "r": 6, "thick": 44}},
+  {"id": "big_gear", "name": "Big gear", "info": "Three times the teeth of the small one: it turns three times slower and three times stronger.", "finish": "brass", "at": [0, 330, -14], "shape": {"type": "gear", "teeth": 48, "r": 81, "thick": 10, "hole": 7}, "move": {"type": "meshed", "with": "pinion"}},
+  {"id": "pinion", "name": "Small gear", "info": "Turned by hand.", "finish": "gold", "at": [108, 330, -14], "shape": {"type": "gear", "teeth": 16, "r": 27, "thick": 10, "hole": 6}, "move": {"type": "turns", "degrees": 360}},
+  {"id": "handle_arm", "name": "Crank handle", "info": "A long arm makes turning easy.", "finish": "steel", "on": "pinion", "at": [0, 0, 11], "shape": {"type": "plate", "thick": 6, "smooth": true, "outline": [[-10, -10], [58, -9], [66, 0], [58, 9], [-10, 10]]}},
+  {"id": "handle_grip", "name": "Grip", "info": "Take it and turn.", "finish": "enamel", "color": "#B3261E", "on": "pinion", "at": [52, 0, 12], "turn": [90, 0, 0], "shape": {"type": "turned", "profile": [[4, 0], [7, 6], [9, 18], [8, 32], [4, 36]]}},
+  {"id": "pin", "name": "Crank pin", "info": "Sits off the centre of the big gear, so it goes round and up and down.", "finish": "copper", "on": "big_gear", "at": [0, -34, 9], "shape": {"type": "disc", "r": 7, "thick": 22}},
+  {"id": "rod", "name": "Connecting rod", "info": "Turns the round motion of the pin into the straight motion of the piston.", "finish": "steel", "shape": {"type": "plate", "thick": 7, "outline": [[-11, -6], [-6, -11], [6, -11], [11, -6], [9, 14], [6, 24], [6, 150], [9, 160], [11, 176], [6, 182], [-6, 182], [-11, 176], [-9, 160], [-6, 150], [-6, 24], [-9, 14]], "holes": [{"at": [0, 172], "r": 7}]}, "move": {"type": "rod", "foot": {"part": "piston", "at": [0, 18, 0]}, "head": {"part": "pin", "at": [0, 0, 5]}}},
+  {"id": "cylinder", "name": "Cylinder", "info": "Sawn open here. The water stands in it below and above the piston.", "finish": "bronze", "at": [0, 24, 0], "shape": {"type": "shell", "open": 170, "section": [[31, 0], [38, 0], [38, 6], [35, 9], [35, 178], [39, 181], [39, 187], [31, 187]]}},
+  {"id": "piston", "name": "Piston", "info": "Pushed down it lets water through its own valve; pulled up it lifts what is above it.", "finish": "copper", "at": [0, 140, 0], "shape": {"type": "turned", "profile": [[30, 0], [30.6, 2], [30.6, 12], [28, 14], [9, 15], [9, 24]]}, "move": {"type": "pushed", "by": {"part": "pin", "at": [0, 0, 5]}, "length": 190}, "inside": "cylinder"},
+  {"id": "foot", "name": "Foot with inlet", "info": "Water comes in here from below.", "finish": "brass", "shape": {"type": "turned", "profile": [[44, 0], [44, 8], [36, 14], [36, 26], [0, 26]]}},
+  {"id": "valve", "name": "Inlet valve", "info": "A ball on a seat. Suction lifts it, the weight of the water shuts it.", "finish": "steel", "at": [0, 34, 0], "shape": {"type": "ball", "r": 9}, "move": {"type": "keys", "every": 3, "keys": [{"u": 0}, {"u": 0.2, "move": [0, 9, 0]}, {"u": 1.4, "move": [0, 9, 0]}, {"u": 1.6}, {"u": 3}]}},
+  {"id": "spout", "name": "Spout", "info": "The lifted water leaves here.", "finish": "brass", "shape": {"type": "tube", "r": 8, "path": [[-34, 203, -8], [-70, 207, -4], [-100, 200, 4], [-106, 172, 8]]}}
+ ],
+ "flows": [
+  {"id": "water", "color": "#3BA7FF", "path": [[0, 46, 8], [16, 66, 14], [-12, 88, 16], [4, 104, 12]], "beads": 9, "seconds": 2}
+ ],
+ "steps": [
+  {"title": "Round becomes up and down", "text": "The pin sits off the centre of the big gear. The rod hands its round motion to the piston, and the cylinder keeps it straight.", "look": ["pin", "rod"]},
+  {"title": "Up: the water follows", "text": "The rising piston leaves room below. The inlet ball lifts and water streams in.", "look": ["valve"], "flows": ["water"], "glass": ["cylinder"]},
+  {"title": "Slow and strong", "text": "The small gear turns three times for one turn of the big one. Your hand works longer and lighter.", "look": ["pinion", "big_gear"]}
+ ]
+}

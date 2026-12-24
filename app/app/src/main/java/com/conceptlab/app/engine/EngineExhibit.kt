@@ -151,7 +151,7 @@ class EngineExhibit(private val shop: Workshop) : Exhibit {
         Stroke.COMPRESSION -> Words("2  Compression", "Both valves are shut. The piston squeezes the mixture into the small space at the top.")
         Stroke.POWER -> Words("3  Power", "A spark lights it. The hot gas pushes the piston down: only this stroke gives work.")
         Stroke.EXHAUST -> Words("4  Exhaust", "The right valve opens and the rising piston pushes the burnt gas out.")
-    }.let { if (machine.fresh && machine.angle < 900f) it.copy(body = it.body + " Turn the wheel by hand, or touch the dial.") else it }
+    }.let { if (machine.fresh && machine.angle < 900f) it.copy(hint = "Turn the wheel, or touch a colour on the dial") else it }
 
     override val dusk get() = 0.14f + 0.62f * Engine.flame(machine.angle).second
     override fun rest() { machine.reset(); drawn = Float.NaN; tick(0f) }

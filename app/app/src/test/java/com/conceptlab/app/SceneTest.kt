@@ -1,0 +1,210 @@
+package com.conceptlab.app
+
+import dev.conceptlab.core.ChatMessage
+import dev.conceptlab.core.ModelClient
+import dev.conceptlab.core.scene.Made
+import dev.conceptlab.core.scene.SceneCheck
+import dev.conceptlab.core.scene.SceneMaker
+import dev.conceptlab.core.scene.SceneModel
+import dev.conceptlab.core.scene.ScenePlayer
+import dev.conceptlab.core.scene.SceneResult
+import dev.conceptlab.core.shape.Gears
+import dev.conceptlab.core.shape.P2
+import dev.conceptlab.core.shape.Plane
+import dev.conceptlab.core.shape.Shapes
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.PI
+import kotlin.random.Random
+import org.junit.Assert.assertTrue as holds
+import org.junit.Test
+
+private fun assertTrue(ok: Boolean, what: String = "") = holds(what, ok)
+private fun <T> assertEquals(want: T, got: T, what: String = "") = holds("$what: wanted $want, got $got", want == got)
+private fun assertEquals(want: Double, got: Double, off: Double, what: String = "") = holds("$what: wanted $want, got $got", abs(want - got) <= off)
+private fun assertEquals(want: Float, got: Float, off: Float, what: String = "") = holds("$what: wanted $want, got $got", abs(want - got) <= off)
+private inline fun <reified T> assertIs(v: Any?): T = (v as? T) ?: error("wanted ${T::class.simpleName}, got $v")
+
+class SceneTest {
+    private val pump = File("../../spec/example-pump.json").readText()
+
+    private fun faults(json: String) = (SceneCheck.read(json) as? SceneResult.Bad)?.issues?.map { "${it.path}: ${it.message}" } ?: emptyList()
+    private fun model(json: String): SceneModel = when (val r = SceneCheck.read(json)) { is SceneResult.Ok -> r.model; is SceneResult.Bad -> error(r.issues.joinToString("\n")) }
+    private fun String.swap(a: String, b: String): String { check(a in this) { "not in the example: $a" }; return replaceFirst(a, b) }
+    private fun assertFault(json: String, vararg words: String) = faults(json).let { f -> assertTrue(f.any { line -> words.all { it in line } }, "wanted ${words.toList()} in $f") }
+
+    // Risk: a legal wheel that cannot be built. The model would be told to repair what is not its fault (seen with 16 teeth, hole 14).
+    @Test
+    fun everyWheelCanBeCut() {
+        for (teeth in 8..90) for (hole in listOf(0f, 6f, 14f, 22f)) {
+            val r = teeth * 2.2f
+            val inside = r * (1 - 2.8f / teeth)
+            if (hole > inside - 4) continue
+            for (line in listOf(Gears.outline(teeth, r / 1000), if (teeth <= 60) Gears.sprocket(teeth, r / 1000) else null).filterNotNull()) {
+                val holes = ArrayList<List<P2>>()
+                if (hole > 0) holes.add(Shapes.circle(0f, 0f, hole / 1000, 28))
+                val room = inside - hole
+                if (room > 14) holes.addAll(Gears.holes(if (inside > 45) 6 else 5, (hole + room * 0.53f) / 1000, min(room * 0.30f, (hole + room * 0.53f) * 0.40f) / 1000, 0.3f))
+                val face = Shapes.face(line, holes, Plane.ALONG_Z, 0f, 1)
+                val want = abs(Shapes.area(line)) - holes.sumOf { abs(Shapes.area(it)).toDouble() }
+                assertEquals(want, area(face), want * 0.002, "teeth $teeth hole $hole")
+            }
+        }
+    }
+
+    // Risk: holes anywhere in a plate; the faces must cover the plate without the holes, no more and no less.
+    @Test
+    fun platesWithManyHolesAreCovered() {
+        val dice = Random(5)
+        repeat(300) { round ->
+            val outline = listOf(P2(-0.1f, -0.06f), P2(0.1f, -0.06f), P2(0.12f, 0.01f), P2(0.1f, 0.06f), P2(0f, 0.045f), P2(-0.1f, 0.06f))
+            val holes = ArrayList<Triple<Float, Float, Float>>()
+            repeat(12) {
+                val h = Triple(dice.nextFloat() * 0.16f - 0.08f, dice.nextFloat() * 0.07f - 0.045f, 0.003f + dice.nextFloat() * 0.010f)
+                if (abs(h.second) + h.third < 0.043f && holes.none { o -> kotlin.math.hypot(o.first - h.first, o.second - h.second) < o.third + h.third + 0.0005f }) holes.add(h)
+            }
+            val cut = holes.map { Shapes.circle(it.first, it.second, it.third, 20) }
+            val want = abs(Shapes.area(outline)) - cut.sumOf { abs(Shapes.area(it)).toDouble() }
+            assertEquals(want, area(Shapes.face(outline, cut, Plane.ALONG_Z, 0f, 1)), want * 0.002, "round $round, ${holes.size} holes")
+        }
+    }
+
+    private fun area(m: dev.conceptlab.core.shape.Mesh) = m.indices.chunked(3).sumOf { (a, b, c) -> ((m.positions[b] - m.positions[a]).cross(m.positions[c] - m.positions[a]).length() / 2).toDouble() }
+
+    @Test
+    fun theExampleInThePromptPassesItsOwnRules() = assertEquals(emptyList(), faults(pump))
+
+    // Risk: wheels that only look driven. 16 teeth turn 48 three times slower and the other way round.
+    @Test
+    fun gearsTurnByTheirTeeth() {
+        val rates = model(pump).rates(0)
+        assertEquals(360f, rates["pinion"])
+        assertEquals(-120f, rates["big_gear"]!!, 1e-3f)
+        assertEquals(360f, rates["handle_arm"], "what stands on a wheel turns with it")
+    }
+
+    // Risk: the picture that sank the first version, a rod hanging clear of its crank.
+    @Test
+    fun theRodStaysOnBothPinsAndThePistonInItsLine() {
+        val m = model(pump)
+        val rod = m.scene.parts.first { it.id == "rod" }.move as dev.conceptlab.core.scene.Motion.Rod
+        var s = m.start()
+        for (i in 0..200) {
+            s = m.move(s, i * 0.03f, 0)
+            val p = m.poses(s)[m.items.first { it.part.id == "rod" }.index]
+            assertTrue((p.move * 1000f - m.point(rod.foot, s)).length() < 0.05f)
+            assertTrue((p.at(dev.conceptlab.core.shape.V3(0f, 0.172f, 0f)) * 1000f - m.point(rod.head, s)).length() < 0.6f, "at u ${i * 0.03f}")
+            assertEquals(0f, m.point(dev.conceptlab.core.scene.Point("piston"), s).x, 1e-3f)
+        }
+    }
+
+    @Test
+    fun wrongMechanicsAreNamed() {
+        assertFault(pump.swap("\"teeth\": 48, \"r\": 81", "\"teeth\": 48, \"r\": 75"), "big_gear", "102.0 mm")
+        assertFault(pump.swap("\"teeth\": 48", "\"teeth\": 40"), "big_gear", "teeth do not fit")
+        assertFault(pump.swap("\"length\": 190", "\"length\": 150"), "rod")
+        assertFault(pump.swap("\"part\": \"piston\", \"at\": [0, 18, 0]", "\"part\": \"foot\", \"at\": [0, 40, 0]"), "rod cannot stretch")
+        assertFault(pump.swap("[0, 330, -20]", "[0, 330, 80]"), "wheel_axle", "hangs in the air")
+        assertFault(pump.swap("\"at\": [0, 140, 0]", "\"at\": [0, 140, 0], \"on\": \"nobody\""), "nobody")
+    }
+
+    @Test
+    fun oneReplyShowsAllItsFaults() {
+        val f = faults(pump.swap("\"finish\": \"iron\"", "\"finish\": \"chrome\"").swap("\"type\": \"ball\", \"r\": 9", "\"type\": \"sphere\", \"r\": 9"))
+        assertEquals(2, f.size, f.toString())
+    }
+
+    // Risk: anything a model may write reaching the renderer as a crash instead of a list of faults.
+    @Test
+    fun brokenRepliesNeverThrow() {
+        val dice = Random(9)
+        repeat(400) {
+            val at = dice.nextInt(pump.length - 1)
+            val cut = when (it % 4) { 0 -> pump.take(at); 1 -> pump.removeRange(at, min(pump.length, at + 1 + dice.nextInt(30))); 2 -> pump.replaceRange(at, at + 1, "-9"); else -> pump.replaceRange(at, at + 1, "[]") }
+            SceneCheck.read(cut)
+        }
+        // two parts that hang on each other
+        assertFault(pump.swap("\"on\": \"pinion\", \"at\": [0, 0, 11]", "\"on\": \"handle_grip\", \"at\": [0, 0, 11]").swap("\"on\": \"pinion\", \"at\": [52, 0, 12]", "\"on\": \"handle_arm\", \"at\": [52, 0, 12]"), "circle")
+    }
+
+    private fun sample(name: String) = model(File("../../concepts/$name.json").readText())
+
+    // Risk: rollers that ride on the tips of the teeth. In every gear, however long it has run, each roller on a wheel lies in a gap.
+    @Test
+    fun rollersLieInTheGaps() {
+        val m = sample("bicycle")
+        var s = m.start()
+        for (step in listOf(0, 1, 2, 3, 0)) for (i in 1..40) {
+            s = m.move(s, s.u + 0.037f, step)
+            val poses = m.poses(s)
+            for (p in m.scene.parts.filter { it.shape is dev.conceptlab.core.scene.Form.Chain && m.shown(it, step) }) for (w in m.around(p)) {
+                val at = poses[m.items.first { it.part.id == w }.index]
+                val r = m.radius(w) / 1000
+                val loop = m.loop(p)
+                for (l in loop.poses(m.run(p, s))) {
+                    // the roller sits at the start of its link
+                    val roller = l.at(dev.conceptlab.core.shape.V3(-loop.pitch / 2, 0f, 0f)) - at.move
+                    if (abs(kotlin.math.hypot(roller.x, roller.y) - r) > 1e-5f) continue
+                    val turn = kotlin.math.atan2(roller.y, roller.x) - 2 * kotlin.math.atan2(at.turn.z, at.turn.w)
+                    val tooth = 2 * PI.toFloat() / m.teeth(w)
+                    val off = abs(turn / tooth - Math.round(turn / tooth))
+                    assertTrue(off < 0.16f, "step $step $w: a roller stands $off of a tooth beside its gap")
+                }
+            }
+        }
+    }
+
+    // Risk: the hand moves the wrong way or too far. A quarter turn of any wheel has to turn that wheel by a quarter.
+    @Test
+    fun anyWheelFollowsTheHand() {
+        val m = sample("bicycle")
+        for (part in listOf("crank", "tyre", "cog_16")) {
+            val p = ScenePlayer(m)
+            val c = m.centre(part)
+            p.grab(part, c + dev.conceptlab.core.shape.V3(0f, 100f, 0f))
+            for (i in 1..30) (PI.toFloat() / 2 * i / 30).let { a -> p.pull(c + dev.conceptlab.core.shape.V3(100 * kotlin.math.sin(a), 100 * kotlin.math.cos(a), 0f)) }
+            repeat(200) { p.advance(0.016f) }
+            assertEquals(90f, p.state.u * m.rates(0)[part]!!, 0.5f, part)
+            assertTrue(!p.fresh)
+        }
+    }
+
+    @Test
+    fun theSlideFollowsTheHandAndEveryStepRunsItsStretch() {
+        val m = sample("zipper")
+        val p = ScenePlayer(m)
+        p.grab("pull", dev.conceptlab.core.shape.V3(0f, 0f, 0f))
+        p.pull(dev.conceptlab.core.shape.V3(0f, m.scene.drive.distance / 2, 0f))
+        repeat(200) { p.advance(0.016f) }
+        assertEquals(0.5f, p.state.u, 0.01f)
+        p.pull(dev.conceptlab.core.shape.V3(0f, 5000f, 0f))
+        repeat(200) { p.advance(0.016f) }
+        assertEquals(1f, p.state.u, 0.01f, "it stops at the end")
+        p.letGo()
+        p.runOrStop()
+        for (step in m.scene.steps.indices) {
+            p.go(step)
+            val (from, to) = m.scene.steps[step].play!!
+            val seen = List(1500) { p.advance(0.016f); p.state.u }
+            assertTrue(seen.any { abs(it - from) < 0.01f } && seen.any { abs(it - to) < 0.01f }, "step $step")
+        }
+    }
+
+    private class Scripted(private vararg val replies: String) : ModelClient {
+        val seen = ArrayList<List<ChatMessage>>()
+        override fun complete(system: String, messages: List<ChatMessage>): String { seen += messages.toList(); return replies[seen.size - 1] }
+    }
+
+    // Risk: an endless loop on the player's own key, or a broken model on the table.
+    @Test
+    fun faultsGoBackAndTheLoopEnds() {
+        val bad = pump.swap("\"teeth\": 48", "\"teeth\": 40")
+        val client = Scripted(bad, "```json\n$pump\n```")
+        assertEquals(2, assertIs<Made.Ok>(SceneMaker(client, "").make("a pump")).attempts)
+        assertTrue("teeth do not fit" in client.seen[1].last().content)
+        val never = Scripted(bad, bad, bad)
+        assertIs<Made.Failed>(SceneMaker(never, "").make("a pump"))
+        assertEquals(3, never.seen.size)
+    }
+}

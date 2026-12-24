@@ -388,26 +388,35 @@ object Shapes {
 
 /** Ear clipping, enough for outlines of a few hundred points. */
 object Triangulator {
-    private fun turn(o: P2, a: P2, b: P2) = (a.a - o.a) * (b.b - o.b) - (a.b - o.b) * (b.a - o.a)
+    private fun turn(o: P2, a: P2, b: P2): Double = (a.a.toDouble() - o.a) * (b.b.toDouble() - o.b) - (a.b.toDouble() - o.b) * (b.a.toDouble() - o.a)
 
     private fun inside(p: P2, a: P2, b: P2, c: P2) = turn(a, b, p) >= 0 && turn(b, c, p) >= 0 && turn(c, a, p) >= 0
 
     /** Cuts every (clockwise) hole into the (ccw) outline by a double line to its nearest visible corner. */
     fun bridge(outline: List<P2>, holes: List<List<P2>>): List<P2> {
         var line = outline
-        for (hole in holes.sortedByDescending { h -> h.maxOf { it.a } }) {
+        val order = holes.sortedByDescending { h -> h.maxOf { it.a } }
+        for ((n, hole) in order.withIndex()) {
             val start = hole.indices.maxBy { hole[it].a }
             val from = hole[start]
-            val to = line.indices.sortedBy { i -> (line[i].a - from.a).let { it * it } + (line[i].b - from.b).let { it * it } }
-                .first { i -> line.indices.none { j -> crosses(from, line[i], line[j], line[(j + 1) % line.size]) } }
+            val near = line.indices.sortedBy { i -> (line[i].a - from.a).let { it * it } + (line[i].b - from.b).let { it * it } }
+            fun free(i: Int) = line.indices.none { j -> crosses(from, line[i], line[j], line[(j + 1) % line.size]) } &&
+                order.drop(n).none { h -> h.indices.any { j -> crosses(from, line[i], h[j], h[(j + 1) % h.size]) } }
+            // a corner that already carries a bridge is there twice: only the copy that opens towards this hole will do
+            fun open(i: Int): Boolean {
+                val before = turn(line[(i - 1 + line.size) % line.size], line[i], from) > 0
+                val after = turn(line[i], line[(i + 1) % line.size], from) > 0
+                return if (turn(line[(i - 1 + line.size) % line.size], line[i], line[(i + 1) % line.size]) >= 0) before && after else before || after
+            }
+            val to = near.firstOrNull { open(it) && free(it) } ?: near.first(::free)
             line = line.subList(0, to + 1) + hole.subList(start, hole.size) + hole.subList(0, start + 1) + line.subList(to, line.size)
         }
         return line
     }
 
     private fun crosses(p: P2, q: P2, a: P2, b: P2): Boolean {
-        if (a == q || b == q) return false
-        return turn(p, q, a) * turn(p, q, b) < 0 && turn(a, b, p) * turn(a, b, q) < 0
+        if (a == q || b == q || a == p || b == p) return false
+        return turn(p, q, a) * turn(p, q, b) <= 0 && turn(a, b, p) * turn(a, b, q) <= 0
     }
 
     fun earClip(p: List<P2>): List<Triple<Int, Int, Int>> {
@@ -420,8 +429,8 @@ object Triangulator {
                 val b = left[i]
                 val c = left[(i + 1) % left.size]
                 val area = turn(p[a], p[b], p[c])
-                if (area < 0f) continue
-                if (area < 1e-12f) { best = i; break } // a straight corner: drop it
+                if (area < 0) continue
+                if (area < 1e-12) { best = i; break } // a straight corner: drop it
                 val blocked = left.any { j -> p[j] != p[a] && p[j] != p[b] && p[j] != p[c] && inside(p[j], p[a], p[b], p[c]) }
                 if (!blocked) { best = i; break }
             }

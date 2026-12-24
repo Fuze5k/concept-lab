@@ -21,6 +21,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +37,8 @@ import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.ui.foundation.material.backgroundMaterial
 import com.pico.spatial.ui.platform.Material
+import dev.conceptlab.core.scene.SceneCheck
+import dev.conceptlab.core.scene.SceneResult
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
@@ -88,9 +91,14 @@ fun RoomStage() {
             val r = timed("table") { Room(shop) }
             r.add(timed("lock") { LockExhibit(shop) })
             r.add(timed("engine") { EngineExhibit(shop) })
+            for (name in listOf("bicycle", "zipper")) {
+                val text = ctx.assets.open("$name.json").bufferedReader().use { it.readText() }
+                val kit = timed("$name shapes") { SceneKit((SceneCheck.read(text) as SceneResult.Ok).model) }
+                r.add(timed(name) { SceneExhibit(shop, kit) })
+            }
             content.addEntity(r.root)
             attachments.entity("card")?.let { card ->
-                card.place(Pose(V3(-0.42f, Room.TABLE_Y + 0.47f, Room.TABLE_Z - 0.04f), Q.y(16f)))
+                card.place(Pose(V3(-0.52f, Room.TABLE_Y + 0.46f, Room.TABLE_Z + 0.02f), Q.y(24f)))
                 content.addEntity(card)
             }
             room = r
@@ -122,7 +130,7 @@ fun RoomStage() {
             last = now
             val w = r.shown.let { if (it == null) Words("Concept Lab", "Take a thing and see how it works.") else it.words }
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
-            controls = r.shown?.let { it.controls + ("Back to the table" to { r.open(null) }) } ?: emptyList()
+            controls = r.shown?.let { it.controls + ("Put it back" to { r.open(null) }) } ?: emptyList()
         }
     }
     DisposableEffect(Unit) { onDispose { room?.close(); room = null } }
@@ -133,6 +141,8 @@ private const val PER_METRE = 2500f
 private const val MIDDLE_X = 1280f
 private const val MIDDLE_Y = -3405f + (1.65f - Room.TABLE_Y) * PER_METRE
 
+private val HINT = Color(0xFF9A5B12)
+
 @Composable
 private fun Card(w: Words, visible: Boolean, controls: List<Pair<String, () -> Unit>>) {
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(450))
@@ -142,8 +152,10 @@ private fun Card(w: Words, visible: Boolean, controls: List<Pair<String, () -> U
     ) {
         Text(w.title, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Text(w.body, fontSize = 23.sp)
-        if (controls.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((name, act) in controls) ButtonChip(label = { Text(name, fontSize = 19.sp) }, onClick = act)
+        w.hint?.let { Text(it, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = HINT) }
+        // the way out stands apart from what works the machine
+        for (row in listOf(controls.dropLast(1), controls.takeLast(1))) if (row.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((name, act) in row) ButtonChip(label = { Text(name, fontSize = 19.sp) }, onClick = act)
         }
     }
 }

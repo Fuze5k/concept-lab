@@ -1,0 +1,48 @@
+{
+ "format": "conceptlab/2",
+ "id": "bicycle-gears",
+ "title": "Bicycle gears",
+ "question": "How do the gears of a bicycle work?",
+ "summary": "The pedals turn a toothed ring. A chain pulls a toothed cog on the back wheel. Other sizes change how far one pedal turn takes you, and how hard you must push.",
+ "drive": {"kind": "turn", "part": "crank", "seconds": 3},
+ "parts": [
+  {"id": "stand_column", "name": "Support", "info": "Holds the bicycle up so the back wheel can spin freely.", "finish": "iron", "at": [0, 0, -60], "shape": {"type": "plate", "thick": 10, "smooth": false, "outline": [[100, 0], [215, 0], [215, 12], [178, 22], [167, 200], [155, 215], [143, 200], [132, 22], [100, 12]]}},
+  {"id": "frame", "name": "Frame", "info": "A stiff triangle. It keeps the pedals and the back wheel the same distance apart, so the chain stays tight.", "finish": "enamel", "color": "#1F5F8B", "shape": {"type": "tube", "r": 8, "smooth": false, "closed": true, "path": [[-85, 200, -50], [155, 200, -50], [108, 385, -50]]}},
+  {"id": "saddle", "name": "Saddle", "info": "The rider sits here.", "finish": "rubber", "at": [104, 395, -50], "shape": {"type": "plate", "thick": 20, "smooth": true, "outline": [[-38, -2], [-34, 9], [0, 6], [44, 2], [44, -3], [6, -6], [-26, -7]]}},
+  {"id": "rear_axle", "name": "Back axle", "info": "Stands still. The back wheel and its cogs spin around it.", "finish": "steel", "at": [-85, 200, -2], "shape": {"type": "disc", "r": 8, "thick": 108}},
+  {"id": "crank_axle", "name": "Pedal axle", "info": "The pedals and the front rings spin around it.", "finish": "steel", "at": [155, 200, -4], "shape": {"type": "disc", "r": 9, "thick": 114}},
+  {"id": "crank", "name": "Pedal crank", "info": "Take it and turn it clockwise, as your foot would.", "finish": "aluminium", "at": [155, 200, 50], "shape": {"type": "plate", "thick": 8, "smooth": true, "outline": [[-14, 9], [0, 17], [14, 9], [9, -86], [7, -96], [0, -100], [-7, -96], [-9, -86]]}, "move": {"type": "turns", "degrees": 360}},
+  {"id": "sleeve", "name": "Ring carrier", "info": "Joins the three front rings to the crank, so they all turn together.", "finish": "iron", "on": "crank", "at": [0, 0, -24], "shape": {"type": "disc", "r": 15, "thick": 44, "hole": 9}},
+  {"id": "pedal", "name": "Pedal", "info": "Your foot pushes here. A long crank turns a small push into a strong twist.", "finish": "rubber", "on": "crank", "at": [0, -90, 3], "turn": [90, 0, 0], "shape": {"type": "turned", "profile": [[4, 0], [4, 5], [10, 7], [10, 36], [5, 39]]}},
+  {"id": "ring_24", "name": "Small front ring: 24 teeth", "info": "Used for low gear. It pulls only a little chain in each turn, so pedalling is light.", "finish": "copper", "on": "crank", "at": [0, 0, -42], "shape": {"type": "sprocket", "teeth": 24, "r": 52.8, "thick": 5, "hole": 15}},
+  {"id": "ring_32", "name": "Middle front ring: 32 teeth", "info": "Used for middle gear, the everyday choice.", "finish": "brass", "on": "crank", "at": [0, 0, -28], "shape": {"type": "sprocket", "teeth": 32, "r": 70.4, "thick": 5, "hole": 15}},
+  {"id": "ring_42", "name": "Big front ring: 42 teeth", "info": "Used for high gear. It pulls a lot of chain in each turn.", "finish": "aluminium", "on": "crank", "at": [0, 0, -14], "shape": {"type": "sprocket", "teeth": 42, "r": 92.4, "thick": 5, "hole": 15}},
+  {"id": "hub", "name": "Back hub", "info": "The cogs and the wheel are fixed to it. The chain turns it through one of the cogs.", "finish": "iron", "at": [-85, 200, 0], "shape": {"type": "disc", "r": 14, "thick": 80, "hole": 8}, "move": {"type": "chained", "by": ["chain_low", "chain_mid", "chain_high"]}},
+  {"id": "cog_24", "name": "Big back cog: 24 teeth", "info": "Low gear. As big as the small front ring, so the wheel turns once for each pedal turn.", "finish": "copper", "on": "hub", "at": [0, 0, 8], "shape": {"type": "sprocket", "teeth": 24, "r": 52.8, "thick": 5, "hole": 14}},
+  {"id": "cog_16", "name": "Middle back cog: 16 teeth", "info": "Middle gear. Half the teeth of the middle front ring, so it turns twice as fast.", "finish": "brass", "on": "hub", "at": [0, 0, 22], "shape": {"type": "sprocket", "teeth": 16, "r": 35.2, "thick": 5, "hole": 14}},
+  {"id": "cog_14", "name": "Small back cog: 14 teeth", "info": "High gear. A third of the teeth of the big front ring, so it turns three times as fast.", "finish": "aluminium", "on": "hub", "at": [0, 0, 36], "shape": {"type": "sprocket", "teeth": 14, "r": 30.8, "thick": 5, "hole": 14}},
+  {"id": "tyre", "name": "Tyre", "info": "Where it meets the road it pushes back, and the bicycle rolls forward.", "finish": "rubber", "on": "hub", "at": [0, 0, -24], "shape": {"type": "tube", "r": 9, "smooth": true, "closed": true, "path": [[160, 0, 0], [147.8, 61.2, 0], [113.1, 113.1, 0], [61.2, 147.8, 0], [0, 160, 0], [-61.2, 147.8, 0], [-113.1, 113.1, 0], [-147.8, 61.2, 0], [-160, 0, 0], [-147.8, -61.2, 0], [-113.1, -113.1, 0], [-61.2, -147.8, 0], [0, -160, 0], [61.2, -147.8, 0], [113.1, -113.1, 0], [147.8, -61.2, 0]]}},
+  {"id": "rim", "name": "Rim", "info": "The metal hoop that carries the tyre.", "finish": "aluminium", "on": "hub", "at": [0, 0, -24], "shape": {"type": "tube", "r": 5, "smooth": true, "closed": true, "path": [[150, 0, 0], [138.6, 57.4, 0], [106.1, 106.1, 0], [57.4, 138.6, 0], [0, 150, 0], [-57.4, 138.6, 0], [-106.1, 106.1, 0], [-138.6, 57.4, 0], [-150, 0, 0], [-138.6, -57.4, 0], [-106.1, -106.1, 0], [-57.4, -138.6, 0], [0, -150, 0], [57.4, -138.6, 0], [106.1, -106.1, 0], [138.6, -57.4, 0]]}},
+  {"id": "spokes", "name": "Spokes", "info": "Thin wires that hold the rim round the hub.", "finish": "steel", "on": "hub", "at": [0, 0, -24], "shape": {"type": "tube", "r": 2, "smooth": false, "path": [[0, 12, 0], [0, 148, 0]]}, "copies": {"count": 12, "ring": "z"}},
+  {"id": "mark", "name": "Counting mark", "info": "Watch it to count how often the back wheel goes round.", "finish": "enamel", "color": "#E8590C", "on": "hub", "at": [0, 137, -24], "shape": {"type": "disc", "r": 13, "thick": 12}},
+  {"id": "der_arm", "name": "Chain shifter arm", "info": "Called a derailleur. It guides the chain onto the chosen cog and holds the small wheel that keeps the chain tight.", "finish": "gold", "at": [0, 0, 48], "shape": {"type": "plate", "thick": 4, "smooth": true, "outline": [[-96, 202], [-85, 213], [-74, 202], [-67, 114], [-69, 105], [-75, 102], [-81, 105], [-83, 114]]}},
+  {"id": "der_pin", "name": "Small wheel pin", "info": "The small chain wheel spins on it.", "finish": "steel", "at": [-75, 112, 27], "shape": {"type": "disc", "r": 6, "thick": 46}},
+  {"id": "pulley_low", "name": "Tension wheel", "info": "Takes up the spare chain. It moves sideways together with the chain.", "finish": "porcelain", "at": [-75, 112, 8], "only": [2], "shape": {"type": "sprocket", "teeth": 11, "r": 24.2, "thick": 5, "hole": 6}, "move": {"type": "chained", "by": ["chain_low"]}},
+  {"id": "pulley_mid", "name": "Tension wheel", "info": "Takes up the spare chain. It moves sideways together with the chain.", "finish": "porcelain", "at": [-75, 112, 22], "only": [1, 4], "shape": {"type": "sprocket", "teeth": 11, "r": 24.2, "thick": 5, "hole": 6}, "move": {"type": "chained", "by": ["chain_mid"]}},
+  {"id": "pulley_high", "name": "Tension wheel", "info": "Takes up the spare chain. It moves sideways together with the chain.", "finish": "porcelain", "at": [-75, 112, 36], "only": [3], "shape": {"type": "sprocket", "teeth": 11, "r": 24.2, "thick": 5, "hole": 6}, "move": {"type": "chained", "by": ["chain_high"]}},
+  {"id": "chain_low", "name": "Chain in low gear", "info": "Its links fit over the teeth, so it cannot slip.", "finish": "blued", "only": [2], "shape": {"type": "chain", "around": ["ring_24", "cog_24", "pulley_low"]}},
+  {"id": "chain_mid", "name": "Chain in middle gear", "info": "Its links fit over the teeth, so it cannot slip.", "finish": "blued", "only": [1, 4], "shape": {"type": "chain", "around": ["ring_32", "cog_16", "pulley_mid"]}},
+  {"id": "chain_high", "name": "Chain in high gear", "info": "Its links fit over the teeth, so it cannot slip.", "finish": "blued", "only": [3], "shape": {"type": "chain", "around": ["ring_42", "cog_14", "pulley_high"]}}
+ ],
+ "flows": [
+  {"id": "pull_low", "color": "#FFB020", "path": [[-85, 253, 14], [35, 253, 14], [155, 253, 14]], "beads": 10, "seconds": 3},
+  {"id": "pull_mid", "color": "#FFB020", "path": [[-85, 236, 28], [35, 253, 28], [155, 271, 28]], "beads": 10, "seconds": 2},
+  {"id": "pull_high", "color": "#FFB020", "path": [[-85, 231, 42], [35, 262, 42], [155, 293, 42]], "beads": 10, "seconds": 1.5}
+ ],
+ "steps": [
+  {"title": "Pedals, chain, wheel", "text": "Turn the crank. The top of the chain pulls the back cog. 32 teeth drive 16, so the wheel goes round twice for each pedal turn.", "look": ["ring_32", "cog_16", "chain_mid"], "glass": ["ring_42"], "flows": ["pull_mid"]},
+  {"title": "Low gear: light, for hills", "text": "24 teeth drive 24: one pedal turn, one wheel turn. Watch the orange mark. You go less far, but the pedals are easy to push.", "look": ["ring_24", "cog_24", "mark"], "glass": ["ring_42", "ring_32"], "flows": ["pull_low"]},
+  {"title": "High gear: fast, but heavy", "text": "42 teeth drive 14: three wheel turns for one pedal turn. You go three times as far as in low gear, but must push three times as hard.", "look": ["ring_42", "cog_14", "mark"], "flows": ["pull_high"]},
+  {"title": "Changing gear", "text": "You shift while pedalling. Guides push the moving chain sideways onto another ring or cog. The small lower wheel takes up the loose chain.", "look": ["der_arm", "pulley_mid"], "glass": ["ring_42"]}
+ ]
+}

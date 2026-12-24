@@ -3,7 +3,7 @@ package com.conceptlab.app.room
 import com.pico.spatial.core.ecs.Entity
 
 /** What the card beside an exhibit says. */
-data class Words(val title: String, val body: String)
+data class Words(val title: String, val body: String, val hint: String? = null)
 
 /** One thing on the table. Its origin is the middle of the underside of its own plate. */
 interface Exhibit {
