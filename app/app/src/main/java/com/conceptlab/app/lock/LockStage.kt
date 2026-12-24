@@ -41,8 +41,8 @@ private data class Words(val title: String, val body: String)
 
 private fun wordsFor(p: Phase): Words = when (p) {
     Phase.REFUSED, Phase.STUCK -> Words("It will not turn", "This key leaves the splits crooked. Pins cross the edge and hold the plug.")
-    Phase.LINING_UP -> Words("All on one line", "This key lifts each pin exactly to the edge. Nothing crosses it.")
-    Phase.TURNING, Phase.OPEN -> Words("Open", "The lower halves turn with the plug, the upper halves stay behind.")
+    // the card is gone while the light runs: this one is for looking
+    Phase.LINING_UP, Phase.TURNING, Phase.OPEN -> Words("Open", "This key lifts every split exactly to the edge. Nothing crosses it, so the plug turns.")
     else -> Words("Pin tumbler lock", "Five pins, each split in two, hold the round plug. Pick a key.")
 }
 
@@ -66,10 +66,10 @@ fun LockStage() {
         initial = { content, attachments ->
             val t0 = System.nanoTime()
             val e = LockExhibit(machine)
-            e.root.place(Vector3(-0.02f, 1.450f, -0.94f), scale = Vector3(SCALE, SCALE, SCALE))
+            e.root.place(Vector3(-0.045f, 1.435f, -0.99f), scale = Vector3(SCALE, SCALE, SCALE))
             content.addEntity(e.root)
             attachments.entity("card")?.let { card ->
-                card.place(Vector3(-0.435f, 1.535f, -0.96f), quat('y', 18f))
+                card.place(Vector3(-0.435f, 1.525f, -1.01f), quat('y', 18f))
                 content.addEntity(card)
             }
             exhibit = e
@@ -103,7 +103,7 @@ fun LockStage() {
 
 @Composable
 private fun Card(w: Words, quiet: Boolean) {
-    val shown by animateFloatAsState(if (quiet) 0.45f else 1f, tween(500))
+    val shown by animateFloatAsState(if (quiet) 0f else 1f, tween(450))
     Column(
         Modifier.width(400.dp).alpha(shown).clip(RoundedCornerShape(28.dp)).backgroundMaterial(true, Material.Regular).padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

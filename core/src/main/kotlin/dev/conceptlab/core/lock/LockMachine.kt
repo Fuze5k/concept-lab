@@ -148,9 +148,9 @@ class LockMachine {
 
     companion object {
         /** The key stands clear of the plug here. */
-        const val OUT = 0.290f
+        const val OUT = 0.258f
         const val FLY = 0.95f
-        const val SLIDE = 2.1f
+        const val SLIDE = 2.0f
         const val LIGHT = 1.15f
         const val TURN = 1.25f
         const val OPEN_TURN = 72f

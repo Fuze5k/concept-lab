@@ -36,7 +36,7 @@ class LockTest {
     @Test fun pinsStandOnTheKeyAndNeverInIt() {
         val m = LockMachine()
         for (k in KeyId.entries) {
-            for (step in 0..290) for (i in 0..4) {
+            for (step in 0..258) for (i in 0..4) {
                 val slide = step / 1000f
                 assertTrue(m.bitting(k).lift(i, slide) >= m.bitting(k).top(Lock.PIN_X[i] - slide) - 1e-5f)
             }

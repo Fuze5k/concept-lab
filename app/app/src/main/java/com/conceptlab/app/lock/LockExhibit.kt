@@ -71,7 +71,7 @@ class LockExhibit(val machine: LockMachine) {
     private val groove = metal(0.30f, 0.27f, 0.22f, 0.50f)
     private val keyway = metal(0.10f, 0.075f, 0.045f, 0.55f)
     private val wood = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).also {
-        it.setBaseColor(Color4(1f, 1f, 1f, 1f)); it.setBaseColorTexture(walnut); it.setRoughness(0.30f); it.setMetallic(0f); materials.add(it)
+        it.setBaseColor(Color4(1f, 1f, 1f, 1f)); it.setBaseColorTexture(walnut); it.setRoughness(0.46f); it.setMetallic(0f); materials.add(it)
     }
 
     private val plugPivot = Entity().named("plug_pivot")
@@ -104,6 +104,7 @@ class LockExhibit(val machine: LockMachine) {
     private val duskEntity = Entity().named("dusk")
     private var dark = 0f
     private var settled = 0f
+    private var ticks = 0
     private var clock = 0f
 
     init {
@@ -170,8 +171,10 @@ class LockExhibit(val machine: LockMachine) {
         return null
     }
 
-    fun tick(dt: Float) {
+    fun tick(seconds: Float) {
+        val dt = seconds * Tuning.value("speed", 1f)
         clock += dt
+        if (Tuning.value("log", 0f) > 0f && ++ticks % 5 == 0) Log.i(TAG, "scene %.4f".format(clock))
         if (!Tuning.held(machine)) machine.advance(dt)
         val m = machine
         // nothing but the hanging keys moves once a resting phase has settled: leave the rest of the scene alone
@@ -202,13 +205,13 @@ class LockExhibit(val machine: LockMachine) {
         val m = machine
         // the light has reached this pin on its way along the edge
         val turned = m.turn.coerceAtLeast(0f) / LockMachine.OPEN_TURN
-        val reached = ((m.line * 5.4f - (i + 0.75f)) * 3f).coerceIn(0f, 1f) * m.lineLight * (1f - 0.80f * turned)
+        val reached = ((m.line * 5.4f - (i + 0.75f)) * 3f).coerceIn(0f, 1f) * m.lineLight * (1f - 0.93f * turned)
         val near = m.onEdge(i)
         val flash = if (m.phase == Phase.LINING_UP) exp(-6f * kotlin.math.abs(m.line * 5.4f - (i + 0.75f))) else 0f
         val red = m.alarm * (1f - near)
         val idle = 0.10f
         val calm = 1f - red
-        splits[i].setBaseColor(Color4(0.9f * calm + 0.25f * red, (0.62f + 0.1f * near) * calm, 0.36f * calm, 1f))
+        splits[i].setBaseColor(Color4(0.95f * calm + 0.25f * red, (0.66f + 0.06f * near) * calm, 0.40f * calm, 1f))
         splits[i].setEmissiveColor(Color4(
             idle * calm + 1.10f * red + 1.5f * reached + 2f * flash + 0.20f * near,
             idle * 0.7f * calm + 0.010f * red + 0.88f * reached + 1.6f * flash + 0.13f * near,
@@ -228,15 +231,15 @@ class LockExhibit(val machine: LockMachine) {
         if (!on) return
         val breath = 1f + 0.06f * sin(clock * 3f)
         edgeEntity.place(Vector3(right - w / 2, Lock.EDGE - 0.0008f, 0.0112f), scale = Vector3(w, 0.0026f, 0.0026f))
-        haloEntity.place(Vector3(right - w / 2, Lock.EDGE - 0.0008f, 0.0140f), scale = Vector3(w * 1.14f, 0.130f * breath, 1f))
+        haloEntity.place(Vector3(right - w / 2, Lock.EDGE - 0.0008f, 0.0140f), scale = Vector3(w * 1.14f, 0.170f * breath, 1f))
         // the head of the light: brightest while it runs, gone soon after it arrives
         val run = (1f - ((m.time - LockMachine.LIGHT) / 0.45f).coerceIn(0f, 1f)) * m.lineLight
-        val size = 0.16f * (0.6f + 0.4f * run)
+        val size = 0.26f * (0.55f + 0.45f * run)
         sparkEntity.place(Vector3(right - w, Lock.EDGE - 0.0008f, 0.0160f), scale = Vector3(size * 1.3f, size, 1f))
         spark.setBaseColor(Color4(1f, 0.88f, 0.62f, run))
         edgeLight.setBaseColor(Color4(0f, 0f, 0f, 1f))
         edgeLight.setEmissiveColor(Color4(3.0f * m.lineLight, 2.1f * m.lineLight, 1.0f * m.lineLight, 1f))
-        edgeHalo.setBaseColor(Color4(1f, 0.74f, 0.36f, 0.60f * m.lineLight))
+        edgeHalo.setBaseColor(Color4(1f, 0.74f, 0.36f, 0.66f * m.lineLight))
     }
 
     /** While the light runs along the edge the room and the lamp step back, and they return as the plug turns. */
@@ -244,7 +247,7 @@ class LockExhibit(val machine: LockMachine) {
         val goal = when (machine.phase) { Phase.LINING_UP -> 1f; Phase.TURNING -> 0.55f; Phase.OPEN -> 0.12f; else -> 0f }
         dark += (goal - dark) * (1f - exp(-dt * 3.2f))
         duskEntity.enabled = dark > 0.004f
-        dusk.setBaseColor(Color4(0.02f, 0.015f, 0.03f, 0.70f * dark))
+        dusk.setBaseColor(Color4(0.02f, 0.015f, 0.03f, 0.78f * dark))
         keyLight.intensity = Tuning.value("key", KEY_LIGHT) * (1f - 0.72f * dark)
         Tuning.light(this)
     }
@@ -391,8 +394,8 @@ class LockExhibit(val machine: LockMachine) {
 
     companion object {
         private const val KEY_LIGHT = 1200f
-        private const val RIM_LIGHT = 900f
-        private const val WARM_LIGHT = 170f
+        private const val RIM_LIGHT = 420f
+        private const val WARM_LIGHT = 260f
         private const val STUDIO = 0f
         private const val TILE = 0.12f
         private const val FINE_TILE = 0.16f
