@@ -75,6 +75,14 @@ def lift():
     return mix(0.45, (0.0, 0.8, a), (0.07, 0.5, a))
 
 
+def door():
+    """The little door swings open: a soft broken chord that stays open at the top."""
+    layers = []
+    for n, (at, f) in enumerate([(0.00, 293.66), (0.13, 440.0), (0.26, 587.33), (0.40, 739.99), (0.58, 880.0)]):
+        layers.append((at, 1.0 - 0.10 * n, struck(2.2, [(f, 1.0, 0.85), (f * 2.0, 0.22, 0.45), (f * 0.5, 0.28, 0.60)], 0.012)))
+    return mix(2.8, *layers)
+
+
 out = sys.argv[1]
 for i in range(5):
     save(f"{out}/pin{i}.wav", pin(i), 0.32)
@@ -82,3 +90,4 @@ for i in range(5):
 save(f"{out}/refuse.wav", refuse(), 0.45)
 save(f"{out}/turn.wav", turn(), 0.60)
 save(f"{out}/lift.wav", lift(), 0.14)
+save(f"{out}/door.wav", door(), 0.34)

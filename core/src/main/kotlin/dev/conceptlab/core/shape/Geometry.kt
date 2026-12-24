@@ -1,4 +1,4 @@
-package dev.conceptlab.core.lock
+package dev.conceptlab.core.shape
 
 import kotlin.math.PI
 import kotlin.math.abs
@@ -71,13 +71,68 @@ class Mesh {
         return this
     }
 
-    fun moved(by: V3): Mesh = Mesh().also { m ->
-        positions.forEach { m.positions.add(it + by) }
-        m.normals.addAll(normals)
+    fun moved(by: V3): Mesh = placed(Pose(by))
+
+    /** The same mesh somewhere else. Only for turns, moves and even scales. */
+    fun placed(p: Pose): Mesh = Mesh().also { m ->
+        positions.forEach { m.positions.add(p.at(it)) }
+        normals.forEach { m.normals.add(p.turn.turn(it)) }
         m.texture.addAll(texture)
         m.indices.addAll(indices)
     }
+
+    val triangles get() = indices.size / 3
 }
+
+/** A rotation. */
+data class Q(val x: Float, val y: Float, val z: Float, val w: Float) {
+    operator fun times(o: Q) = Q(
+        w * o.x + x * o.w + y * o.z - z * o.y, w * o.y - x * o.z + y * o.w + z * o.x,
+        w * o.z + x * o.y - y * o.x + z * o.w, w * o.w - x * o.x - y * o.y - z * o.z,
+    )
+
+    fun turn(v: V3): V3 {
+        val u = V3(x, y, z)
+        val t = u.cross(v) * 2f
+        return v + t * w + u.cross(t)
+    }
+
+    companion object {
+        val NONE = Q(0f, 0f, 0f, 1f)
+
+        fun about(axis: V3, deg: Float): Q {
+            val h = deg * PI.toFloat() / 360f
+            val a = axis.unit() * sin(h)
+            return Q(a.x, a.y, a.z, cos(h))
+        }
+
+        fun x(deg: Float) = about(V3(1f, 0f, 0f), deg)
+        fun y(deg: Float) = about(V3(0f, 1f, 0f), deg)
+        fun z(deg: Float) = about(V3(0f, 0f, 1f), deg)
+    }
+}
+
+/** Where a thing stands, which way it is turned, how large it is. */
+data class Pose(val move: V3 = V3(0f, 0f, 0f), val turn: Q = Q.NONE, val scale: V3 = V3(1f, 1f, 1f)) {
+    fun at(v: V3) = turn.turn(V3(v.x * scale.x, v.y * scale.y, v.z * scale.z)) + move
+
+    /** This pose seen from inside [outer]; exact as long as [outer] is scaled evenly. */
+    fun within(outer: Pose) = Pose(outer.at(move), outer.turn * turn, V3(scale.x * outer.scale.x, scale.y * outer.scale.y, scale.z * outer.scale.z))
+}
+
+/** What a surface is made of. The app makes a material of it, the offline preview a colour. */
+enum class Finish(val rgb: Int, val metal: Boolean = true, val rough: Float = 0.25f) {
+    BRASS(0xF2B04D, rough = 0.20f), BRASS_CUT(0xF0BE66, rough = 0.38f), GOLD(0xFFC24A, rough = 0.18f),
+    BRONZE(0x665445, rough = 0.30f), BRONZE_CUT(0x666973, rough = 0.46f),
+    COPPER(0xFFBD99, rough = 0.30f), STEEL(0xB8CCE6, rough = 0.18f), NICKEL(0xCCD1DB, rough = 0.24f), WIRE(0xDBE0EB, rough = 0.24f),
+    ALUMINIUM(0xC4C8CC, rough = 0.42f), ALUMINIUM_CUT(0xA6B4C4, rough = 0.34f), IRON(0x4A4E57, rough = 0.42f), BLUED(0x28344C, rough = 0.34f),
+    SHADOW(0x17130C, rough = 0.6f), WOOD(0x5B3A28, false, 0.46f), PORCELAIN(0xF2EFE8, false, 0.16f), RUBBER(0x1C1D20, false, 0.75f),
+    /** Painted, woven, transparent and shining things take their colour from the piece. */
+    ENAMEL(0xFFFFFF, false, 0.22f), CLOTH(0xFFFFFF, false, 0.95f), GLASS(0xFFFFFF, false, 0.05f), LIGHT(0xFFFFFF, false, 1f),
+}
+
+/** One solid thing of one material. */
+class Piece(val name: String, val mesh: Mesh, val finish: Finish, val rgb: Int = finish.rgb)
 
 object Shapes {
     private const val SMOOTH = 0.80f // cosine of about 37 degrees: flatter joints are shaded round, sharper ones stay edges
@@ -227,6 +282,73 @@ object Shapes {
                 high[s] = m.vertex(r * profile[i + 1].a + axis * profile[i + 1].b, r * nq.a + axis * nq.b, P2(round, profile[i + 1].b + profile[i + 1].a))
             }
             for (s in 0 until steps) m.quad(low[s], low[s + 1], high[s + 1], high[s])
+        }
+        return m
+    }
+
+    /** A box with bevelled long edges, centred at [at]. */
+    fun box(at: V3, w: Float, h: Float, d: Float, bevel: Float = 0.0015f, round: Float = 0f): Mesh {
+        val line = if (round > 0f) roundedBox(0f, 0f, w, h, round, 6) else listOf(P2(-w / 2, -h / 2), P2(w / 2, -h / 2), P2(w / 2, h / 2), P2(-w / 2, h / 2))
+        return plate(line, emptyList(), Plane.ALONG_Z, -d / 2, d / 2, bevel).moved(at)
+    }
+
+    /**
+     * A turned body cut open: [outline] is a closed (radius, height) section, swept around y from [fromDeg] to [toDeg] (0 is +x, 90 is
+     * towards the player). Returns the skin and, apart, the two sawn faces.
+     */
+    fun turnedPart(outline: List<P2>, fromDeg: Float, toDeg: Float, steps: Int = 40): Pair<Mesh, Mesh> {
+        val line = ccw(outline)
+        val skin = Mesh()
+        val n = segmentNormals(line, true)
+        fun dir(s: Int) = ((fromDeg + (toDeg - fromDeg) * s / steps) * PI.toFloat() / 180f).let { V3(cos(it), 0f, sin(it)) }
+        for (i in line.indices) {
+            val p = line[i]
+            val q = line[(i + 1) % line.size]
+            if (p.a < 1e-6f && q.a < 1e-6f) continue
+            val np = shaded(n[i], n[(i - 1 + n.size) % n.size])
+            val nq = shaded(n[i], n[(i + 1) % n.size])
+            val low = IntArray(steps + 1)
+            val high = IntArray(steps + 1)
+            for (s in 0..steps) {
+                val r = dir(s)
+                val round = s / steps.toFloat() * 0.12f
+                low[s] = skin.vertex(r * p.a + V3(0f, p.b, 0f), r * np.a + V3(0f, np.b, 0f), P2(round, p.b + p.a))
+                high[s] = skin.vertex(r * q.a + V3(0f, q.b, 0f), r * nq.a + V3(0f, nq.b, 0f), P2(round, q.b + q.a))
+            }
+            for (s in 0 until steps) skin.quad(low[s], low[s + 1], high[s + 1], high[s])
+        }
+        val cut = Mesh()
+        if (toDeg - fromDeg < 359.9f) for ((s, look) in listOf(0 to -1f, steps to 1f)) {
+            val r = dir(s)
+            val normal = V3(-r.z, 0f, r.x) * look
+            val v = line.map { cut.vertex(r * it.a + V3(0f, it.b, 0f), normal, it) }
+            Triangulator.earClip(line).forEach { (a, b, c) -> cut.triangle(v[a], v[b], v[c]) }
+        }
+        return skin to cut
+    }
+
+    /** A cut stone: flat facets all round. */
+    fun gem(r: Float, sides: Int = 8): Mesh {
+        val m = Mesh()
+        fun ring(radius: Float, y: Float, shift: Float) = List(sides) { i -> ((i + shift) * 2f * PI.toFloat() / sides).let { V3(radius * cos(it), y, radius * sin(it)) } }
+        fun flat(vararg p: V3) {
+            val middle = p.reduce { a, b -> a + b } * (1f / p.size)
+            var n = (p[1] - p[0]).cross(p[2] - p[0]).unit()
+            if (n.dot(middle) < 0f) n = n * -1f
+            val v = p.map { m.vertex(it, n, P2(it.x, it.y)) }
+            for (i in 1 until v.size - 1) m.triangle(v[0], v[i], v[i + 1])
+        }
+        val table = ring(r * 0.56f, r * 0.40f, 0.5f)
+        val crown = ring(r * 0.86f, r * 0.20f, 0f)
+        val girdle = ring(r, 0f, 0.5f)
+        val low = ring(r * 0.62f, -r * 0.46f, 0f)
+        val tip = V3(0f, -r * 0.95f, 0f)
+        flat(*table.toTypedArray())
+        for (i in 0 until sides) {
+            val j = (i + 1) % sides
+            val h = (i - 1 + sides) % sides
+            flat(table[h], table[i], crown[i]); flat(table[i], crown[i], girdle[i]); flat(table[i], girdle[i], crown[j])
+            flat(crown[i], girdle[h], girdle[i]); flat(girdle[h], girdle[i], low[i]); flat(girdle[i], low[i], low[j]); flat(low[i], low[j], tip)
         }
         return m
     }

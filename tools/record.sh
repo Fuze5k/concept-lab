@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Records the emulator's own view while a command runs. Usage: tools/lock-record.sh OUT.mp4 command [args...]
+# Records the emulator's own view while a command runs. Usage: tools/record.sh OUT.mp4 command [args...]
 # Writes the app's log with epoch times next to it (OUT.log) for the sound track. SIZE=1080x1080 keeps a busy Mac moving.
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"

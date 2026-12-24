@@ -1,5 +1,6 @@
 package dev.conceptlab.core.lock
 
+import dev.conceptlab.core.shape.*
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
@@ -175,14 +176,102 @@ object LockShapes {
         return m
     }
 
-    /** The tail behind the plug: what the turning plug is for. */
-    fun cam(): Mesh {
-        val low = 0.082f
-        val outline = Shapes.arc(0f, 0f, 0.030f, 20f, 160f, 20) + Shapes.arc(0f, -low, 0.016f, 180f, 360f, 16)
-        val m = Shapes.plate(outline, emptyList(), Plane.ALONG_X, PLUG_LEFT - 0.017f, PLUG_LEFT - 0.005f, 0.0018f)
-        m.add(Shapes.turned(listOf(P2(0.013f, 0f), P2(0.013f, 0.021f), P2(0.0115f, 0.0225f), P2(0f, 0.0225f)), V3(-1f, 0f, 0f), 6).moved(V3(PLUG_LEFT, 0f, 0f)))
+    // Behind the plug: a disc whose pin draws a bolt, and the little cabinet the bolt keeps shut.
+    private const val CRANK = 0.046f
+    private const val CRANK_FROM = 90f - LockMachine.OPEN_TURN / 2
+    const val BOLT_X = -0.165f
+    private const val BOLT_Z = 0.040f
+    const val CAB_LEFT = -0.356f
+    private const val CAB_RIGHT = -0.184f
+    private const val CAB_TOP = 0.088f
+    private const val CAB_FRONT = 0.018f
+    private const val CAB_BACK = -0.100f
+    const val DOOR_Z = CAB_FRONT + 0.002f
+    val STONE = V3((CAB_LEFT + CAB_RIGHT) / 2, -0.028f, -0.038f)
+
+    /** Height of the disc's pin when the plug has turned by [turn] degrees; the bolt goes with it. */
+    fun boltHeight(turn: Float) = CRANK * cos((CRANK_FROM + turn) * PI.toFloat() / 180f)
+
+    fun tail(): Mesh {
+        val m = Shapes.plate(Shapes.circle(0f, 0f, 0.055f, 56), emptyList(), Plane.ALONG_X, PLUG_LEFT - 0.014f, PLUG_LEFT - 0.005f, 0.0016f)
+        m.add(Shapes.turned(listOf(P2(0.013f, 0f), P2(0.013f, 0.017f), P2(0.0115f, 0.0185f), P2(0f, 0.0185f)), V3(-1f, 0f, 0f), 6).moved(V3(PLUG_LEFT, 0f, 0f)))
+        val at = CRANK_FROM * PI.toFloat() / 180f
+        m.add(Shapes.turned(listOf(P2(0.0060f, 0f), P2(0.0060f, 0.030f), P2(0.0045f, 0.0315f), P2(0f, 0.0315f)), V3(-1f, 0f, 0f), 20)
+            .moved(V3(PLUG_LEFT - 0.012f, CRANK * cos(at), CRANK * sin(at))))
         return m
     }
+
+    /** The bolt with the slot the pin runs in; y = 0 is the height of the pin. */
+    fun bolt(): Mesh {
+        val m = Shapes.plate(listOf(P2(-0.0085f, -0.112f), P2(0.0085f, -0.112f), P2(0.0085f, 0.036f), P2(0.0055f, 0.046f), P2(-0.0055f, 0.046f), P2(-0.0085f, 0.036f)),
+            emptyList(), Plane.ALONG_Z, BOLT_Z + 0.004f, BOLT_Z + 0.014f, 0.0014f).moved(V3(BOLT_X, 0f, 0f))
+        // the yoke: a frame reaching back around the pin
+        val frame = Shapes.roundedBox(BOLT_Z - 0.004f, 0f, 0.036f, 0.028f, 0.006f, 6)
+        val slot = Shapes.roundedBox(BOLT_Z - 0.004f, 0f, 0.024f, 0.0126f, 0.0060f, 6)
+        m.add(Shapes.plate(frame, listOf(slot), Plane.ALONG_X, BOLT_X - 0.0060f, BOLT_X + 0.0060f, 0.0010f))
+        return m
+    }
+
+    /** What holds the bolt upright, screwed to the cabinet's side. */
+    fun boltGuides(): Mesh {
+        val m = Mesh()
+        for (y in listOf(-0.108f, -0.052f)) {
+            val outer = Shapes.roundedBox(BOLT_X, BOLT_Z + 0.009f, 0.0290f, 0.0210f, 0.004f, 5)
+            val inner = Shapes.roundedBox(BOLT_X, BOLT_Z + 0.009f, 0.0182f, 0.0112f, 0.001f, 2)
+            m.add(lying(Shapes.plate(outer, listOf(inner), Plane.ALONG_Z, -0.0060f, 0.0060f, 0.0010f), flip = false).moved(V3(0f, y, 0f)))
+            m.add(Shapes.box(V3(CAB_RIGHT + 0.004f, y, (CAB_FRONT + BOLT_Z) / 2 - 0.004f), 0.008f, 0.012f, 0.050f, 0.001f))
+        }
+        return m
+    }
+
+    fun cabinet(): Mesh {
+        val w = CAB_RIGHT - CAB_LEFT
+        val h = CAB_TOP - PLATE_TOP
+        val d = CAB_FRONT - CAB_BACK
+        val x = (CAB_LEFT + CAB_RIGHT) / 2
+        val y = (CAB_TOP + PLATE_TOP) / 2
+        val z = (CAB_FRONT + CAB_BACK) / 2
+        val t = 0.009f
+        val m = Shapes.box(V3(CAB_LEFT + t / 2, y, z), t, h, d)
+        m.add(Shapes.box(V3(CAB_RIGHT - t / 2, y, z), t, h, d))
+        m.add(Shapes.box(V3(x, PLATE_TOP + t / 2, z), w - 2 * t, t, d))
+        m.add(Shapes.box(V3(x, CAB_TOP + 0.001f, z + 0.001f), w + 0.014f, 0.010f, d + 0.014f, 0.0030f))
+        m.add(Shapes.box(V3(x, y, CAB_BACK + 0.003f), w - 2 * t, h, 0.006f, 0f))
+        return m
+    }
+
+    /** The door, drawn from its hinge at the origin towards +x. */
+    fun door(): Mesh = Shapes.box(V3((CAB_RIGHT - CAB_LEFT) / 2, 0f, 0.006f), CAB_RIGHT - CAB_LEFT - 0.002f, DOOR_H, 0.012f, 0.0018f)
+
+    fun doorTrim(): Mesh {
+        val w = CAB_RIGHT - CAB_LEFT
+        val cx = w / 2
+        val outer = Shapes.roundedBox(cx, 0f, w - 0.022f, DOOR_H - 0.022f, 0.014f, 8)
+        val inner = Shapes.roundedBox(cx, 0f, w - 0.032f, DOOR_H - 0.032f, 0.010f, 8)
+        val m = Shapes.plate(outer, listOf(inner), Plane.ALONG_Z, 0.0118f, 0.0150f, 0.0010f)
+        // a five-pointed star for the five pins
+        val star = List(10) { i -> ((90f + 36f * i) * PI.toFloat() / 180f).let { a -> (if (i % 2 == 0) 0.030f else 0.0125f).let { r -> P2(cx + r * cos(a), r * sin(a)) } } }
+        m.add(Shapes.plate(star, emptyList(), Plane.ALONG_Z, 0.0118f, 0.0165f, 0.0016f))
+        // the staple the bolt stands in: an eye beyond the door's edge
+        val eye = Shapes.roundedBox(BOLT_X - CAB_LEFT, 0.027f, 0.0300f, 0.0240f, 0.005f, 6)
+        val hole = Shapes.roundedBox(BOLT_X - CAB_LEFT, 0.027f, 0.0195f, 0.0130f, 0.0015f, 3)
+        m.add(lying(Shapes.plate(eye, listOf(hole), Plane.ALONG_Z, -0.0045f, 0.0045f, 0.0010f), flip = false).moved(V3(0f, STAPLE_Y - DOOR_Y, 0f)))
+        m.add(Shapes.box(V3(w - 0.006f, STAPLE_Y - DOOR_Y, 0.0145f), 0.024f, 0.022f, 0.005f, 0.0010f))
+        for (y in listOf(-0.080f, 0.080f)) m.add(Shapes.turned(listOf(P2(0f, -0.014f), P2(0.0050f, -0.013f), P2(0.0050f, 0.013f), P2(0f, 0.014f)), steps = 20).moved(V3(-0.001f, y, 0.010f)))
+        return m
+    }
+
+    /** The bolt's top reaches into the eye when the lock is shut, and is clear of it when it is open. */
+    const val DOOR_SWING = 112f
+    const val STAPLE_Y = 0.056f
+    const val DOOR_Y = (0.084f - 0.140f) / 2
+    private const val DOOR_H = 0.222f
+
+    fun stoneStand(): Mesh = Shapes.turned(listOf(P2(0.034f, 0f), P2(0.034f, 0.005f), P2(0.030f, 0.008f)) +
+        List(9) { i -> (i / 8f).let { t -> P2(0.0055f + 0.020f * (1 - t) * (1 - t), 0.009f + 0.046f * t) } } +
+        listOf(P2(0.0055f, 0.070f), P2(0.017f, 0.080f), P2(0.017f, 0.084f), P2(0.0135f, 0.084f)), steps = 40).moved(V3(STONE.x, PLATE_TOP + 0.009f, STONE.z))
+
+    fun stone(): Mesh = Shapes.gem(0.031f)
 
     /** Lower pin [i], standing on its rounded foot at y = 0. */
     fun keyPin(i: Int): Mesh {
@@ -232,6 +321,9 @@ object LockShapes {
             bow + listOf(P2(shoulder, 0.0175f), P2(shoulder, Lock.KEY_TOP)) + b.edge().reversed().drop(1)
         val hole = Shapes.roundedBox(Lock.BOW_HOLE, -0.006f, 0.0140f, 0.0340f, 0.0068f, 8)
         val m = Shapes.plate(outline, listOf(hole), Plane.ALONG_Z, -half, half, 0.0011f)
+        val marks = if (b === Lock.RIGHT_KEY) List(10) { i -> ((90f + 36f * i) * PI.toFloat() / 180f).let { a -> (if (i % 2 == 0) 0.0165f else 0.0070f).let { r -> P2(0.1800f + r * cos(a), -0.006f + r * sin(a)) } } }
+            else listOf(P2(0.1690f, -0.0170f), P2(0.1910f, -0.0170f), P2(0.1910f, 0.0050f), P2(0.1690f, 0.0050f))
+        for (s in listOf(-1, 1)) m.add(Shapes.plate(marks, emptyList(), Plane.ALONG_Z, minOf(s * half, s * (half + 0.0016f)), maxOf(s * half, s * (half + 0.0016f)), 0.0006f))
         // a raised rim on the bow, both sides
         for (s in listOf(-1, 1)) {
             val rim = List(97) { i -> (2f * PI.toFloat() * i / 96).let { a -> V3(0.1800f + 0.0225f * cos(a), -0.006f + 0.0300f * sin(a), s * half) } }
@@ -256,26 +348,32 @@ object LockShapes {
 
     // The stand: a plate with a foot for the lock and a rail for the keys.
     const val PLATE_TOP = -0.150f
+    const val PLATE_BOTTOM = PLATE_TOP - 0.030f
+    private const val PLATE_X = 0.016f
+    private const val PLATE_W = 0.876f
     const val RAIL_Y = 0.205f
     val HOOK_X = floatArrayOf(0.284f, 0.386f)
     const val HOOK_Z = -0.062f
 
     fun plate(): Mesh {
-        val outline = Shapes.roundedBox(0.118f, 0f, 0.66f, 0.30f, 0.148f, 28)
+        val outline = Shapes.roundedBox(PLATE_X, 0f, PLATE_W, 0.30f, 0.148f, 28)
         return lying(Shapes.plate(outline, emptyList(), Plane.ALONG_Z, 0f, 0.030f, 0.0045f)).moved(V3(0f, PLATE_TOP - 0.030f, 0f))
     }
 
     fun plateTrim(): Mesh {
-        val outline = Shapes.roundedBox(0.118f, 0f, 0.664f, 0.304f, 0.150f, 28)
+        val outline = Shapes.roundedBox(PLATE_X, 0f, PLATE_W + 0.004f, 0.304f, 0.150f, 28)
         return lying(Shapes.plate(outline, emptyList(), Plane.ALONG_Z, 0f, 0.0042f, 0.0010f)).moved(V3(0f, PLATE_TOP - 0.0190f, 0f))
     }
 
-    /** From drawn upright (z out) to lying (y up). */
-    private fun lying(m: Mesh): Mesh = Mesh().also { o ->
-        m.positions.forEach { o.positions.add(V3(it.x, it.z, -it.y)) }
-        m.normals.forEach { o.normals.add(V3(it.x, it.z, -it.y)) }
+    /** From drawn upright (z out) to lying (y up). [flip] keeps drawing up as away from the player, without it up is towards him. */
+    private fun lying(m: Mesh, flip: Boolean = true): Mesh = Mesh().also { o ->
+        val k = if (flip) -1f else 1f
+        for (i in m.positions.indices) {
+            m.positions[i].let { o.positions.add(V3(it.x, it.z, it.y * k)) }
+            m.normals[i].let { o.normals.add(V3(it.x, it.z, it.y * k)) }
+        }
         o.texture.addAll(m.texture)
-        o.indices.addAll(m.indices)
+        for (t in m.indices.indices step 3) { o.indices.add(m.indices[t]); o.indices.add(m.indices[if (flip) t + 1 else t + 2]); o.indices.add(m.indices[if (flip) t + 2 else t + 1]) }
     }
 
     fun foot(): Mesh {
@@ -285,14 +383,6 @@ object LockShapes {
             listOf(P2(0.0200f, h - 0.074f), P2(0.032f, h - 0.066f), P2(0.032f, h - 0.050f)), steps = 56)
         return m.moved(V3(0f, PLATE_TOP, 0f))
     }
-
-    /** What carries the plate: a slim turned column down to the floor, [drop] metres below the plate. */
-    fun column(drop: Float): Mesh = Shapes.turned(
-        listOf(P2(0.150f, -drop), P2(0.150f, -drop + 0.012f), P2(0.143f, -drop + 0.018f), P2(0.060f, -drop + 0.030f)) +
-            List(9) { i -> (i / 8f).let { t -> P2(0.030f + 0.024f * (1 - t) * (1 - t), -drop + 0.032f + 0.09f * t) } } +
-            listOf(P2(0.030f, -0.110f)) + List(9) { i -> (i / 8f).let { t -> P2(0.030f + 0.070f * t * t, -0.105f + 0.085f * t) } } +
-            listOf(P2(0.112f, -0.012f), P2(0.112f, 0f)), steps = 56,
-    ).moved(V3(0.118f, PLATE_TOP - 0.030f, 0f))
 
     fun rail(): Mesh {
         val m = Mesh()

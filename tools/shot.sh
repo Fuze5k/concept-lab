@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A still of the emulator's spatial view. Usage: tools/lock-shot.sh OUT.png
+# A still of the emulator's spatial view. Usage: tools/shot.sh OUT.png
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 export PICO_HOME="${PICO_HOME:-$HOME/Library/PICO/sdk}" PATH="$PATH:$HOME/Library/Android/sdk/platform-tools"

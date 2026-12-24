@@ -6,6 +6,7 @@ import dev.conceptlab.core.lock.LockMachine
 import dev.conceptlab.core.lock.LockShapes
 import dev.conceptlab.core.lock.LockSound
 import dev.conceptlab.core.lock.Phase
+import dev.conceptlab.core.shape.Furniture
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,7 +20,7 @@ class LockTest {
     @Test fun rightKeyPutsEverySplitOnTheEdgeAndOpens() {
         val m = LockMachine()
         m.tap(KeyId.GOLD)
-        run(m, 9f) { if (it.turn != 0f) for (i in 0..4) assertEquals(Lock.EDGE, it.splitHeight(i), 1e-4f) }
+        run(m, 14f) { if (it.turn != 0f) for (i in 0..4) assertEquals(Lock.EDGE, it.splitHeight(i), 1e-4f) }
         assertEquals(Phase.OPEN, m.phase)
         assertEquals(LockMachine.OPEN_TURN, m.turn, 0.01f)
     }
@@ -27,10 +28,42 @@ class LockTest {
     @Test fun wrongKeyMissesWithEveryPinAndNeverTurns() {
         val m = LockMachine()
         m.tap(KeyId.STEEL)
-        run(m, 9f) { assertTrue("turned ${it.turn}", abs(it.turn) < 6f) }
+        run(m, 14f) { assertTrue("turned ${it.turn}", abs(it.turn) < 6f) }
         assertEquals(Phase.STUCK, m.phase)
         for (i in 0..4) assertTrue("pin $i", abs(m.splitHeight(i) - Lock.EDGE) > 0.006f)
         assertEquals(0f, m.turn, 0f)
+    }
+
+    @Test fun boltHoldsTheDoorUntilThePlugHasTurned() {
+        val m = LockMachine()
+        val eye = LockShapes.STAPLE_Y - 0.0045f
+        val top = 0.046f // of the bolt above its pin
+        m.tap(KeyId.GOLD)
+        assertTrue("shut: the bolt stands in the eye", LockShapes.boltHeight(0f) + top > eye + 0.006f)
+        run(m, 14f) { if (it.door > 0f) assertTrue("the bolt is clear of the eye", LockShapes.boltHeight(it.turn) + top < eye - 0.005f) }
+        assertEquals(1f, m.door, 0.01f)
+        m.tap(null) // shuts it again: door first, then the bolt
+        run(m, 5f) { if (it.door > 0f) assertTrue(LockShapes.boltHeight(it.turn) + top < eye) }
+        assertEquals(Phase.WAITING, m.phase)
+        assertEquals(0f, m.door, 0f)
+    }
+
+    @Test fun aHandCanTurnTheRightKeyButNotTheWrongOne() {
+        val right = LockMachine()
+        right.tap(KeyId.GOLD)
+        while (right.phase != Phase.READY) right.advance(1 / 60f)
+        right.turnByHand(20f); right.advance(1 / 60f)
+        assertEquals(20f, right.turn, 0.01f)
+        right.letGo(); run(right, 0.5f)
+        assertEquals("let go too early: it falls back", 0f, right.turn, 0.01f)
+        right.turnByHand(40f); right.advance(1 / 60f); right.letGo(); run(right, 3f)
+        assertEquals(Phase.OPEN, right.phase)
+        val wrong = LockMachine()
+        wrong.tap(KeyId.STEEL)
+        while (wrong.phase != Phase.STUCK) wrong.advance(1 / 60f)
+        wrong.turnByHand(500f); run(wrong, 1f) { assertTrue(abs(it.turn) <= 4.2f) }
+        wrong.letGo(); wrong.advance(1 / 60f)
+        assertEquals(0f, wrong.turn, 0f)
     }
 
     @Test fun pinsStandOnTheKeyAndNeverInIt() {
@@ -57,7 +90,7 @@ class LockTest {
         val m = LockMachine()
         m.tap(KeyId.GOLD)
         val heard = ArrayList<LockSound>()
-        run(m, 9f) { heard.addAll(it.drainSounds()) }
+        run(m, 14f) { heard.addAll(it.drainSounds()) }
         assertEquals(listOf(0, 1, 2, 3, 4), heard.filterIsInstance<LockSound.Chime>().map { it.step })
         assertEquals(1, heard.count { it == LockSound.Turn })
     }
@@ -65,8 +98,8 @@ class LockTest {
     @Test fun meshesAreSound() {
         val all = mapOf(
             "housing" to LockShapes.housing(), "housingCut" to LockShapes.housingCut(), "plug" to LockShapes.plug(), "plugCut" to LockShapes.plugCut(),
-            "cam" to LockShapes.cam(), "spring" to LockShapes.spring(), "driver" to LockShapes.driver(), "gold" to LockShapes.key(Lock.RIGHT_KEY),
-            "steel" to LockShapes.key(Lock.WRONG_KEY), "plate" to LockShapes.plate(), "rail" to LockShapes.rail(), "column" to LockShapes.column(1.1f),
+            "tail" to LockShapes.tail(), "bolt" to LockShapes.bolt(), "cabinet" to LockShapes.cabinet(), "door" to LockShapes.door(), "doorTrim" to LockShapes.doorTrim(), "stone" to LockShapes.stone(), "guides" to LockShapes.boltGuides(), "spring" to LockShapes.spring(), "driver" to LockShapes.driver(), "gold" to LockShapes.key(Lock.RIGHT_KEY),
+            "steel" to LockShapes.key(Lock.WRONG_KEY), "plate" to LockShapes.plate(), "rail" to LockShapes.rail(), "table" to Furniture.top(), "legs" to Furniture.legs(1.2f),
         ) + (0..4).associate { "pin$it" to LockShapes.keyPin(it) }
         var triangles = 0
         for ((name, m) in all) {

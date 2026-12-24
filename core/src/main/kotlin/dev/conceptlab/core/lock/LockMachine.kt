@@ -9,7 +9,7 @@ import kotlin.math.sin
 
 enum class KeyId { STEEL, GOLD }
 
-enum class Phase { WAITING, FLYING_IN, SLIDING_IN, REFUSED, STUCK, LINING_UP, TURNING, OPEN, TURNING_BACK, SLIDING_OUT, FLYING_BACK }
+enum class Phase { WAITING, FLYING_IN, SLIDING_IN, REFUSED, STUCK, LINING_UP, READY, TURNING, OPEN, TURNING_BACK, SLIDING_OUT, FLYING_BACK }
 
 /** What the app should play. [step] is the pin for clicks, 0 at the keyhole. */
 sealed interface LockSound {
@@ -18,6 +18,7 @@ sealed interface LockSound {
     data object Refuse : LockSound
     data object Turn : LockSound
     data object Lift : LockSound
+    data object Door : LockSound
 }
 
 /**
@@ -48,7 +49,21 @@ class LockMachine {
 
     /** Red of a refused turn, 0 to 1. */
     var alarm = 0f; private set
+
+    /** How far the little door stands open, 0 to 1. */
+    var door = 0f; private set
+
+    /** The player's hand on the key: how far he has turned it, null when he is not holding it. */
+    private var hand: Float? = null
+    private var letGo = 0f
     private val sounds = ArrayList<LockSound>()
+
+    /** As if nobody had touched it. */
+    fun reset() {
+        key = null; next = null; away = 1f; turn = 0f; door = 0f; startTurn = 0f
+        foot.fill(Lock.PIN_REST); dropping.fill(false); sounds.clear()
+        enter(Phase.WAITING)
+    }
 
     fun bitting(k: KeyId) = if (k == KeyId.GOLD) Lock.RIGHT_KEY else Lock.WRONG_KEY
 
@@ -63,10 +78,30 @@ class LockMachine {
         when (phase) {
             Phase.WAITING -> if (k != null) { key = k; enter(Phase.FLYING_IN); sounds.add(LockSound.Lift) }
             Phase.STUCK -> { next = k.takeIf { it != key }; enter(Phase.SLIDING_OUT) }
-            Phase.OPEN -> { next = k.takeIf { it != key }; enter(Phase.TURNING_BACK); sounds.add(LockSound.Turn) }
+            Phase.OPEN -> { next = k.takeIf { it != key }; shut() }
+            Phase.READY -> if (k == null || k == key) turnByItself() else next = k
             else -> if (k != null && k != key) next = k
         }
     }
+
+    /** The player holds the key and turns it to [degrees], counted from where he took it. */
+    fun turnByHand(degrees: Float) {
+        if (phase == Phase.READY || phase == Phase.STUCK) hand = degrees
+    }
+
+    fun letGo() {
+        val h = hand ?: return
+        hand = null
+        if (phase != Phase.READY) { turn = 0f; return }
+        letGo = turn
+        time = 0f
+        if (h > OPEN_TURN * 0.45f) turnByItself()
+    }
+
+    private fun turnByItself() { startTurn = turn; enter(Phase.TURNING); sounds.add(LockSound.Turn) }
+    private var startTurn = 0f
+
+    private fun shut() { enter(Phase.TURNING_BACK) }
 
     fun drainSounds(): List<LockSound> = sounds.toList().also { sounds.clear() }
 
@@ -88,23 +123,44 @@ class LockMachine {
                 for (b in 0..1) crossed(before, b * 0.55f + 0.10f) { sounds.add(LockSound.Refuse) }
                 if (time >= 1.25f) { turn = 0f; enter(Phase.STUCK) }
             }
-            Phase.STUCK -> { alarm = max(0.55f, alarm - dt * 0.5f); if (next != null && time > 0.6f) enter(Phase.SLIDING_OUT) }
+            Phase.STUCK -> {
+                // it gives four degrees and no more, however hard he turns
+                turn = hand?.let { 4.2f * (1f - exp(-abs(it) / 9f)) * (if (it < 0f) -1f else 1f) } ?: 0f
+                alarm = if (abs(turn) > 2.5f) { if (alarm < 0.9f) sounds.add(LockSound.Refuse); 1f } else max(0.55f, alarm - dt * 0.5f)
+                if (next != null && time > 0.6f) { turn = 0f; enter(Phase.SLIDING_OUT) }
+            }
             Phase.LINING_UP -> {
                 line = ease(time / LIGHT)
                 lineLight = min(1f, time / 0.15f)
                 for (i in 0..4) crossed(before, LIGHT * unease((i + 0.75f) / 5.4f)) { sounds.add(LockSound.Chime(i)) }
-                if (time >= LIGHT + 0.55f) { enter(Phase.TURNING); sounds.add(LockSound.Turn) }
+                if (time >= LIGHT + 0.55f) enter(Phase.READY)
+            }
+            Phase.READY -> {
+                lineLight = 0.86f + 0.14f * sin(time * 4f + 1.5f)
+                val h = hand
+                if (h != null) {
+                    turn = h.coerceIn(0f, OPEN_TURN)
+                    if (turn >= OPEN_TURN) { hand = null; turnByItself() }
+                } else {
+                    turn = letGo * (1f - ease(time / 0.35f))
+                    if (time > WAIT_FOR_HAND || next != null) turnByItself()
+                }
             }
             Phase.TURNING -> {
-                turn = OPEN_TURN * settle(time / TURN)
-                lineLight = max(0.35f, 1f - time / TURN * 0.65f)
-                if (time >= TURN) { turn = OPEN_TURN; enter(Phase.OPEN) }
+                val length = TURN * (1f - 0.7f * startTurn / OPEN_TURN)
+                turn = startTurn + (OPEN_TURN - startTurn) * settle(time / length)
+                lineLight = max(0.35f, 1f - time / length * 0.65f)
+                if (time >= length) { turn = OPEN_TURN; enter(Phase.OPEN); sounds.add(LockSound.Door) }
             }
-            Phase.OPEN -> if (next != null && time > 0.9f) { enter(Phase.TURNING_BACK); sounds.add(LockSound.Turn) }
+            Phase.OPEN -> { door = settle(time / DOOR); if (next != null && time > DOOR) shut() }
             Phase.TURNING_BACK -> {
-                turn = OPEN_TURN * (1f - ease(time / 0.8f))
-                lineLight = 0.35f * (1f - min(1f, time / 0.8f))
-                if (time >= 0.85f) { turn = 0f; line = 0f; enter(Phase.SLIDING_OUT) }
+                // the door has to be shut before the bolt can rise into its eye
+                door = min(door, 1f - ease(time / SHUT))
+                val t = time - SHUT
+                crossed(before, SHUT) { sounds.add(LockSound.Turn) }
+                turn = OPEN_TURN * (1f - ease(t / 0.8f))
+                lineLight = 0.35f * (1f - (t / 0.8f).coerceIn(0f, 1f))
+                if (t >= 0.85f) { turn = 0f; line = 0f; door = 0f; enter(Phase.SLIDING_OUT) }
             }
             Phase.SLIDING_OUT -> {
                 alarm = max(0f, alarm - dt * 2.5f)
@@ -141,6 +197,8 @@ class LockMachine {
     private fun enter(p: Phase) {
         phase = p
         time = 0f
+        hand = null
+        letGo = 0f
         if (p == Phase.WAITING) { slide = OUT; line = 0f; lineLight = 0f; alarm = 0f }
     }
 
@@ -153,7 +211,12 @@ class LockMachine {
         const val SLIDE = 2.0f
         const val LIGHT = 1.15f
         const val TURN = 1.25f
-        const val OPEN_TURN = 72f
+        const val OPEN_TURN = 52f
+        const val DOOR = 1.5f
+        const val SHUT = 0.7f
+
+        /** After this many seconds the key turns by itself, for a player who only watches. */
+        const val WAIT_FOR_HAND = 2.6f
 
         fun ease(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 

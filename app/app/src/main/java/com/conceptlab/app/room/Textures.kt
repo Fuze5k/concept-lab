@@ -1,4 +1,4 @@
-package com.conceptlab.app.lock
+package com.conceptlab.app.room
 
 import android.graphics.Bitmap
 import com.pico.spatial.core.ecs.resource.TextureCreateOption

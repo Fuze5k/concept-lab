@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Turns a take of tools/lock-take.sh into a clip at the scene's own speed, with sound. Never plays anything.
-Usage: tools/make-lock-clip.py TAKE.mp4 OUT.mp4 [from_second [to_second]]
+"""Turns a take of tools/take.sh into a clip at the scene's own speed, with sound. Never plays anything.
+Usage: tools/make-clip.py TAKE.mp4 OUT.mp4 [from_second [to_second]]
 
 The app logs its scene clock, so each recorded frame is put where it belongs even if the Mac was too busy to run in real time.
 The emulator records no sound: the track is the app's own sound files, placed where the app logged that it started them."""
@@ -65,7 +65,7 @@ for l in log:
     if not m:
         continue
     o = int((between(epoch(l), real, scene) - begin) * RATE)
-    with wave.open(str(here / f"app/app/src/main/assets/lock/{m[1]}.wav")) as w:
+    with wave.open(str(here / f"app/app/src/main/assets/sound/{m[1]}.wav")) as w:
         s = struct.unpack(f"<{w.getnframes()}h", w.readframes(w.getnframes()))
     for i, v in enumerate(s):
         if 0 <= o + i < len(track):

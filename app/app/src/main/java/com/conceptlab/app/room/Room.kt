@@ -1,0 +1,167 @@
+package com.conceptlab.app.room
+
+import android.util.Log
+import com.pico.spatial.core.ecs.DirectionalLightComponent
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.ModelComponent
+import com.pico.spatial.core.ecs.SpotLightComponent
+import com.pico.spatial.core.ecs.resource.BlendingMode
+import com.pico.spatial.core.ecs.resource.MaterialCullingMode
+import com.pico.spatial.core.ecs.resource.MeshResource
+import com.pico.spatial.core.ecs.resource.UnlitMaterial
+import com.pico.spatial.core.math.Color4
+import com.pico.spatial.core.math.Vector3
+import dev.conceptlab.core.shape.Finish
+import dev.conceptlab.core.shape.Furniture
+import dev.conceptlab.core.shape.Pose
+import dev.conceptlab.core.shape.Q
+import dev.conceptlab.core.shape.V3
+import kotlin.math.atan2
+import kotlin.math.exp
+import kotlin.math.hypot
+
+/**
+ * The table in the room and the things on it. In the library they stand side by side as small models; the one that is picked grows to
+ * its full size in the middle while the others go. Main thread only.
+ */
+class Room(private val shop: Workshop) {
+    val root = Entity().named("room")
+
+    /** A thing with its place on the table. */
+    private inner class Slot(val exhibit: Exhibit) {
+        val holder = Entity().named("slot_${exhibit.id}")
+        val pick = Entity().named("pick_${exhibit.id}")
+        var at = V3(0f, 0f, 0f)
+        var scale = 0.001f
+        var home = V3(0f, 0f, 0f)
+    }
+
+    private val slots = ArrayList<Slot>()
+    val exhibits: List<Exhibit> get() = slots.map { it.exhibit }
+
+    /** The thing on stage, null in the library. */
+    var shown: Exhibit? = null; private set
+
+    private val keyLight = SpotLightComponent(Color4(1f, 0.90f, 0.76f, 1f), KEY_LIGHT, 4f, 26f, 50f, true)
+    private val rimLight = DirectionalLightComponent(Color4(0.62f, 0.78f, 1f, 1f), RIM_LIGHT, false)
+    private val dusk = UnlitMaterial.create(BlendingMode.TRANSPARENT).also {
+        it.setBaseColor(Color4(0f, 0f, 0f, 0f)); it.setCullingMode(MaterialCullingMode.NONE); it.setDepthWrite(false)
+    }
+    private val duskEntity = Entity().named("dusk")
+    private var dark = 0f
+
+    init {
+        root.place(Vector3(0f, TABLE_Y, TABLE_Z))
+        root.addChild(shop.studio)
+        root.addChild(shop.voice)
+        root.addChild(shop.part("table_top", Furniture.top(), shop.own(Finish.ENAMEL, 0x9C9285).also { it.setRoughness(0.85f) }))
+        root.addChild(shop.part("table_trim", Furniture.trim(), Finish.BRASS))
+        root.addChild(shop.part("table_legs", Furniture.legs(TABLE_Y), shop.own(Finish.ENAMEL, 0x9C9285).also { it.setRoughness(0.85f) }))
+        duskEntity.components.set(ModelComponent(MeshResource.createSphere(9f), dusk))
+        root.addChild(duskEntity)
+        val spot = Entity().named("key_light")
+        spot.components.set(keyLight)
+        aim(spot, V3(-0.62f, 1.22f, 0.86f), V3(0.02f, 0.12f, 0f))
+        root.addChild(spot)
+        val rim = Entity().named("rim_light")
+        rim.components.set(rimLight)
+        aim(rim, V3(0.9f, 0.9f, -0.9f), V3(0f, 0f, 0f))
+        root.addChild(rim)
+    }
+
+    fun add(e: Exhibit) {
+        val s = Slot(e)
+        s.holder.addChild(e.root)
+        shop.touchable(s.pick, Vector3(0.80f, 0.46f, 0.30f), Vector3(0f, 0.23f, 0f), hover = false)
+        s.holder.addChild(s.pick)
+        root.addChild(s.holder)
+        slots.add(s)
+        slots.forEachIndexed { i, x -> x.home = V3(spot(i), 0f, 0.02f) }
+        s.at = s.home
+        settle(0f)
+    }
+
+    /** Where the [i]th thing stands in the library, from the middle of the table. */
+    fun spot(i: Int) = (i - (slots.size - 1) / 2f) * minOf(0.30f, 1.24f / slots.size)
+
+    fun open(e: Exhibit?) {
+        if (e === shown) return
+        shown?.let { old -> old.letGo(); old.rest() }
+        shown = e
+        Log.i(TAG, "on stage: ${e?.id ?: "library"}")
+    }
+
+    /** The exhibit this part belongs to. */
+    fun owner(part: Entity?): Exhibit? {
+        var at = part
+        while (at != null) { val id = at.id; slots.firstOrNull { it.holder.id == id }?.let { return it.exhibit }; at = at.getParent() }
+        return null
+    }
+
+    fun tap(part: Entity?) {
+        val on = shown
+        if (on == null) owner(part)?.let(::open) else on.tap(part)
+    }
+
+    fun tick(seconds: Float) {
+        Tuning.read()
+        val dt = seconds * Tuning.value("speed", 1f)
+        Tuning.once("open")?.let { id -> open(exhibits.firstOrNull { it.id == id }) }
+        Tuning.once("tap")?.let { name -> shown?.tap(find(shown!!.root, name)) }
+        for (s in slots) if (s.holder.enabled) s.exhibit.tick(dt)
+        settle(dt)
+        light(dt)
+    }
+
+    private fun find(e: Entity, name: String): Entity? {
+        if (e.getName() == name) return e
+        for (c in e.getChildren()) find(c, name)?.let { return it }
+        return null
+    }
+
+    private fun settle(dt: Float) {
+        val k = 1f - exp(-dt * 5.5f)
+        for (s in slots) {
+            val on = s.exhibit === shown
+            val goal = if (on) V3(0f, 0f, 0f) else s.home
+            val size = if (on) s.exhibit.size else if (shown == null) SMALL * s.exhibit.size else 0f
+            s.at = s.at + (goal - s.at) * k
+            s.scale += (size - s.scale) * k
+            s.holder.enabled = s.scale > 0.01f
+            s.pick.enabled = shown == null
+            s.holder.place(Pose(s.at, scale = V3(s.scale, s.scale, s.scale)))
+        }
+    }
+
+    /** While something shines the room and the lamp step back. */
+    private fun light(dt: Float) {
+        dark += ((shown?.dusk ?: 0f) - dark) * (1f - exp(-dt * 3.2f))
+        duskEntity.enabled = dark > 0.004f
+        dusk.setBaseColor(Color4(0.02f, 0.015f, 0.03f, 0.78f * dark))
+        keyLight.intensity = Tuning.value("key", KEY_LIGHT) * (1f - 0.72f * dark)
+        rimLight.intensity = Tuning.value("rim", RIM_LIGHT) * (1f - 0.5f * dark)
+        shop.studioLevel(Tuning.value("ibl", 0f) - 1.6f * dark)
+    }
+
+    /** Lights look along their own -z. */
+    private fun aim(e: Entity, from: V3, to: V3) {
+        val d = to - from
+        val yaw = Math.toDegrees(atan2(-d.x.toDouble(), -d.z.toDouble())).toFloat()
+        val pitch = Math.toDegrees(atan2(d.y.toDouble(), hypot(d.x.toDouble(), d.z.toDouble()))).toFloat()
+        e.place(Pose(from, Q.y(yaw) * Q.x(pitch)))
+    }
+
+    fun close() {
+        slots.forEach { it.exhibit.close() }
+        root.destroy(true)
+        shop.close()
+    }
+
+    companion object {
+        const val TABLE_Y = 1.26f
+        const val TABLE_Z = -1.0f
+        const val SMALL = 0.30f
+        private const val KEY_LIGHT = 1500f
+        private const val RIM_LIGHT = 420f
+    }
+}
