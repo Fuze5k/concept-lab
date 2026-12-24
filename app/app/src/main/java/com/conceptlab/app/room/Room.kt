@@ -50,6 +50,9 @@ class Room(val shop: Workshop) {
     private val duskEntity = Entity().named("dusk")
     private var dark = 0f
 
+    /** A blink of the room that a film and its log can be laid together by. */
+    private var blink = 0f
+
     init {
         root.place(Vector3(0f, TABLE_Y, TABLE_Z))
         root.addChild(shop.studio)
@@ -123,6 +126,7 @@ class Room(val shop: Workshop) {
         val dt = seconds * Tuning.value("speed", 1f)
         Tuning.once("open")?.let { id -> open(exhibits.firstOrNull { it.id == id }) }
         Tuning.once("tap")?.let { name -> shown?.tap(find(shown!!.root, name)) }
+        Tuning.once("mark")?.let { blink = 0.7f; Log.i(TAG, "mark") }
         for (s in slots) if (s.holder.enabled) s.exhibit.tick(dt)
         settle(dt)
         light(dt)
@@ -156,6 +160,7 @@ class Room(val shop: Workshop) {
     /** While something shines the room and the lamp step back. */
     private fun light(dt: Float) {
         dark += ((shown?.dusk ?: 0f) - dark) * (1f - exp(-dt * 3.2f))
+        if (blink > 0f) { blink -= dt; dark = 1f }
         duskEntity.enabled = dark > 0.004f
         dusk.setBaseColor(Color4(0.02f, 0.015f, 0.03f, 0.78f * dark))
         keyLight.intensity = Tuning.value("key", KEY_LIGHT) * (1f - 0.72f * dark)

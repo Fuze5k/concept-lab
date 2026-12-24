@@ -35,6 +35,10 @@ PLACES = {"key_steel": lock(0.284, 0.0, -0.062), "key_gold": lock(0.386, 0.0, -0
 PLACES.update({n: ((i - 2) * 1.24 / 5, 1.33, -0.98) for i, n in enumerate(("shelf_lock", "shelf_engine", "shelf_bicycle", "shelf_zipper", "shelf_ask"))})
 
 
+# the parts of the two scenes that are taken by hand
+PLACES.update({"crank": (0.17, 1.40, -0.93), "pull": (0.0, 1.50, -0.98)})
+
+
 def read(s, n):
     b = b""
     while len(b) < n:
@@ -73,7 +77,12 @@ def finish(action):
 
 verb, place = sys.argv[1:3]
 at = PLACES.get(place) or tuple(map(float, place.split(",")))
-call(op="set_interaction_mode", mode="controller_right")
+for _ in range(40):  # an action that is still under way holds the hand
+    try:
+        call(op="set_interaction_mode", mode="controller_right")
+        break
+    except SystemExit:
+        time.sleep(0.25)
 time.sleep(0.2)
 if verb == "tap":
     x, y = screen(at)

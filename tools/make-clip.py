@@ -42,9 +42,9 @@ real, scene = [t for t, _ in ticks], [s for _, s in ticks]
 frames = [float(v.strip(b",")) for v in run("ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time", "-of",
                                 "csv=p=0", str(take)).split()]
 
-# Where the recording starts on the guest's clock: the room goes dark at LINING_UP, seen in a patch of the back wall.
+# Where the recording starts on the guest's clock: the room blinks at "mark", seen in a patch of the back wall.
 raw = run("ffmpeg", "-v", "error", "-i", str(take), "-fps_mode", "passthrough", "-vf", "crop=iw*0.10:ih*0.05:iw*0.45:ih*0.33,scale=1:1,format=gray", "-f", "rawvideo", "-")
-dark_log = next(epoch(l) for l in log if "phase LINING_UP" in l)
+dark_log = next(epoch(l) for l in log if l.endswith(": mark"))
 start_guess = float(take.with_suffix(".start").read_text())
 near = [i for i, f in enumerate(frames[:len(raw)]) if abs(start_guess + f - dark_log) < 12]
 usual = statistics.median(raw[i] for i in near[:10])
@@ -53,7 +53,7 @@ start = dark_log - frames[first]
 print(f"{len(frames)} frames, recording began {start - start_guess:+.2f} s after the stamp")
 
 at = [between(start + f, real, scene) for f in frames]
-begin = scene[0] + float(sys.argv[3]) if len(sys.argv) > 3 else at[0]
+begin = scene[0] + float(sys.argv[3]) if len(sys.argv) > 3 else between(dark_log, real, scene) + 2.6
 end = scene[0] + float(sys.argv[4]) if len(sys.argv) > 4 else at[-1]
 chosen = [max(0, bisect_right(at, begin + n / FPS) - 1) for n in range(int((end - begin) * FPS))]
 print(f"clip {len(chosen) / FPS:.1f} s, {len(set(chosen)) / (len(chosen) / FPS):.1f} different frames a second")
@@ -81,7 +81,7 @@ decode = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(take), "-fps_mode"
 w, h = size
 crop_h = int(w * 9 / 16) // 2 * 2
 encode = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-", "-i", str(sound),
-    "-vf", f"crop={w}:{crop_h}:0:ih*0.385,scale=1920:1080:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+    "-vf", f"crop={w}:{crop_h}:0:ih*0.345,scale=1920:1080:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
 want = iter(chosen)
 now = next(want)

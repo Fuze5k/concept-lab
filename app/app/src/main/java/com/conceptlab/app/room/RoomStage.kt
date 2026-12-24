@@ -154,7 +154,7 @@ fun RoomStage() {
             val r = Room(Workshop())
             content.addEntity(r.root)
             for (id in listOf("card", "ask")) attachments.entity(id)?.let { card ->
-                card.place(Pose(V3(-0.52f, Room.TABLE_Y + 0.46f, Room.TABLE_Z + 0.02f), Q.y(24f)))
+                card.place(Pose(V3(-0.50f, Room.TABLE_Y + 0.46f, Room.TABLE_Z - 0.12f), Q.y(22f)))
                 content.addEntity(card)
             }
             r.labels = (0 until PLACES).mapNotNull { attachments.entity("label$it") }.onEach { r.root.addChild(it); it.enabled = false }
@@ -205,7 +205,8 @@ fun RoomStage() {
                 Log.i(TAG, "fps %.1f, longest frame %d ms".format(frames * 1e9 / (now - since), worst / 1_000_000))
                 since = now; frames = 0; worst = 0
             }
-            val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
+            // a long pause must not make anything jump: at most a twentieth of a second of the scene's own time
+            val dt = ((now - last) / 1e9f).coerceAtMost(0.05f / Tuning.value("speed", 1f).coerceIn(0.1f, 1f))
             r.tick(dt)
             clock += dt * Tuning.value("speed", 1f)
             if (Tuning.value("log", 0f) > 0f && frames % 5 == 0) Log.i(TAG, "scene %.4f".format(clock))
