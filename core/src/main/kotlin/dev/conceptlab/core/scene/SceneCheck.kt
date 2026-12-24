@@ -209,7 +209,7 @@ object SceneCheck {
                     val side = samples(m) { state -> (m.point(v.by, state) - p.at.v3()).let { d -> (d - axis * d.dot(axis)).length() } }.max()
                     if (side > v.length * 0.8f) say("rod", p, "the pin swings %.1f mm to the side, too far for a length of ${v.length}".format(side))
                 }
-                is Motion.Chained -> for (c in v.by) if (rates.indices.all { m.rates(it)[p.id] == 0f }) { say("chain", p, "chain \"$c\" does not run over it or over a sprocket that stands on it"); break }
+                is Motion.Chained -> for (c in v.by) if (!m.runsOver(p.id, c)) { say("chain", p, "chain \"$c\" does not run over it or over a sprocket that stands on it"); break }
                 else -> Unit
             }
             if (p.shape is Form.Chain || p.shape is Form.Band) {
@@ -223,8 +223,9 @@ object SceneCheck {
                 for (i in wheels.indices) for (j in i + 1 until wheels.size) if (SceneModel.flat(m.centre(wheels[i]), m.centre(wheels[j])) < m.radius(wheels[i]) + m.radius(wheels[j]) + 4f) say("chain", p, "\"${wheels[i]}\" and \"${wheels[j]}\" stand too close for a chain")
                 // whatever the chain runs over has to turn with it
                 wheels.drop(1).forEach { w -> val steps = p.only?.map { it - 1 } ?: s.steps.indices.toList(); steps.forEach { t ->
-                    val speed = (rates[t][wheels[0]] ?: 0f) * m.radius(wheels[0]); val mine = (rates[t][w] ?: 0f) * m.radius(w)
-                    if (abs(speed - mine) > abs(speed) * 0.02f + 0.1f && bad.none { it.code == "chain" && w in it.message }) say("chain", p, "\"$w\" does not turn with the chain in step ${t + 1}: give it, or the part it stands on, move {\"type\": \"chained\", \"by\": [\"${p.id}\"]}") } }
+                    // over the whole way, in short pieces: a wheel may turn unevenly, or to and fro
+                    val pairs = (0 until 24).map { n -> m.turned(t, n / 24f, (n + 1) / 24f).let { d -> (d[wheels[0]] ?: 0f) * m.radius(wheels[0]) to (d[w] ?: 0f) * m.radius(w) } }
+                    if (pairs.any { (lead, mine) -> abs(lead - mine) > abs(lead) * 0.02f + 0.1f } && bad.none { it.code == "chain" && w in it.message }) say("chain", p, "\"$w\" does not turn with the chain in step ${t + 1}: give it, or the part it stands on, move {\"type\": \"chained\", \"by\": [\"${p.id}\"]}") } }
             }
         }
         if (bad.isNotEmpty()) return
@@ -244,18 +245,19 @@ object SceneCheck {
         if (m.triangles > MAX_TRIANGLES) bad += Issue("size", "$.parts", "${m.triangles} triangles, at most $MAX_TRIANGLES: fewer copies, teeth or spring turns")
     }
 
-    /** A part that is said to stay inside an upright shell really does, in every position. */
+    /** A part that is said to stay inside a shell really does, in every position, however the shell lies. All seen from the shell. */
     private fun inside(m: SceneModel, p: ScenePart, shell: ScenePart, mesh: dev.conceptlab.core.shape.Mesh): String? {
         val wall = (shell.shape as Form.Shell).section
-        val c = m.centre(shell.id)
-        val low = c.y + wall.minOf { it[1] }
-        val high = c.y + wall.maxOf { it[1] }
+        val low = wall.minOf { it[1] }
+        val high = wall.maxOf { it[1] }
         val wide = wall.maxOf { it[0] }
-        val reach = samples(m) { s -> SceneModel.box(mesh, m.poses(s)[m.items.first { it.part === p }.index]) }
+        val mine = m.items.first { it.part === p }.index
+        val its = m.items.first { it.part === shell }.index
+        val reach = samples(m) { s -> m.poses(s).let { all -> SceneModel.box(mesh, all[mine].seenFrom(all[its])) } }
         val from = reach.minOf { it.first.y } * 1000
         val to = reach.maxOf { it.second.y } * 1000
-        val side = reach.maxOf { max(it.second.x * 1000 - c.x, c.x - it.first.x * 1000) }
-        if (from < low - 1f || to > high + 1f) return "it should stay inside \"${shell.id}\", which reaches from y %.0f to %.0f, but it travels from %.0f to %.0f".format(low, high, from, to)
+        val side = reach.maxOf { (a, b) -> max(b.x, -a.x) } * 1000
+        if (from < low - 1f || to > high + 1f) return "it should stay inside \"${shell.id}\", which along its own axis reaches from %.0f to %.0f, but there it travels from %.0f to %.0f".format(low, high, from, to)
         if (side > wide + 0.5f) return "it is wider (%.1f) than \"${shell.id}\" (%.1f)".format(side, wide)
         return null
     }

@@ -63,7 +63,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private val model = kit.model
     private val scene = model.scene
     val player = ScenePlayer(model)
-    override val question = scene.question
+    override val name = scene.title
     override val root = Entity().named("exhibit_$id")
     override val size = min(1.1f, min(0.50f / (kit.height + SLAB), 0.66f / max(kit.width, 0.40f)))
     override val wide = kit.wide
@@ -154,10 +154,10 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         if (stays > 0f) { stays -= dt; if (stays <= 0f) asked = null }
         player.advance(dt)
         // on the shelf it moves without a sound
-        for (v in player.drainVoices()) if (staged) shop.play(v.note?.let { "note$it" } ?: v.play)
+        for (v in player.drainVoices()) shop.play(v.note?.let { "note$it" } ?: v.play)
         // a machine with a voice of its own is not talked over
         val own = scene.sounds.isNotEmpty()
-        for (n in player.drainSounds()) if (staged && (!own || n == SceneSound.END)) when (n) {
+        for (n in player.drainSounds()) if (!own || n == SceneSound.END) when (n) {
             SceneSound.NOTCH -> shop.play("click")
             SceneSound.END -> shop.play("stop")
             SceneSound.LIGHT -> { wave = 0; shop.play("wake") }

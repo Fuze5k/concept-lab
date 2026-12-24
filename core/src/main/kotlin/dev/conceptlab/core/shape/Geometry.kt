@@ -116,6 +116,9 @@ data class Q(val x: Float, val y: Float, val z: Float, val w: Float) {
 data class Pose(val move: V3 = V3(0f, 0f, 0f), val turn: Q = Q.NONE, val scale: V3 = V3(1f, 1f, 1f)) {
     fun at(v: V3) = turn.turn(V3(v.x * scale.x, v.y * scale.y, v.z * scale.z)) + move
 
+    /** This pose as [other], which is not scaled, sees it. */
+    fun seenFrom(other: Pose) = Q(-other.turn.x, -other.turn.y, -other.turn.z, other.turn.w).let { back -> Pose(back.turn(move - other.move), back * turn, scale) }
+
     /** This pose seen from inside [outer]; exact as long as [outer] is scaled evenly. */
     fun within(outer: Pose) = Pose(outer.at(move), outer.turn * turn, V3(scale.x * outer.scale.x, scale.y * outer.scale.y, scale.z * outer.scale.z))
 }
@@ -239,10 +242,23 @@ object Shapes {
         }
     }
 
-    /** A plate from [c0] to [c1] with bevelled rims, holes included. */
-    fun plate(outline: List<P2>, holes: List<List<P2>>, plane: Plane, c0: Float, c1: Float, bevel: Float): Mesh {
+    /** The largest part of [want] by which [line] can be drawn in without folding over itself: a thin flange or tooth takes a smaller bevel. */
+    fun bevel(line: List<P2>, want: Float): Float = listOf(1f, 0.7f, 0.5f, 0.35f, 0.2f, 0.1f).map { it * want }.firstOrNull { !folds(line, inset(line, it)) } ?: 0f
+
+    private fun folds(line: List<P2>, small: List<P2>): Boolean {
+        val n = line.size
+        fun dot(i: Int) = (i + 1) % n
+        // no edge may turn round, and no two edges may cross
+        for (i in 0 until n) dot(i).let { j -> if ((line[j].a - line[i].a) * (small[j].a - small[i].a) + (line[j].b - line[i].b) * (small[j].b - small[i].b) < 0f) return true }
+        for (i in 0 until n) for (j in i + 2 until n) if (dot(j) != i && Triangulator.cuts(small[i], small[dot(i)], small[j], small[dot(j)])) return true
+        return false
+    }
+
+    /** A plate from [c0] to [c1] with bevelled rims, holes included; the bevel is at most [most]. */
+    fun plate(outline: List<P2>, holes: List<List<P2>>, plane: Plane, c0: Float, c1: Float, most: Float): Mesh {
         val m = Mesh()
         val out = ccw(outline)
+        val bevel = bevel(out, most)
         val rims = listOf(out to 1) + holes.map { ccw(it) to -1 }
         for ((line, side) in rims) {
             m.add(wall(line, true, plane, side, { c0 + bevel }, { c1 - bevel }))
@@ -413,6 +429,9 @@ object Triangulator {
         }
         return line
     }
+
+    /** Do two edges really cut each other? Lying on one line or touching does not count. */
+    internal fun cuts(p: P2, q: P2, a: P2, b: P2) = turn(p, q, a) * turn(p, q, b) < 0 && turn(a, b, p) * turn(a, b, q) < 0
 
     private fun crosses(p: P2, q: P2, a: P2, b: P2): Boolean {
         if (a == q || b == q || a == p || b == p) return false

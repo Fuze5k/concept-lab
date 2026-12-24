@@ -101,11 +101,38 @@ class SceneModel(val scene: Scene) {
     fun shown(p: ScenePart?, step: Int) = p != null && (p.only == null || (step + 1) in p.only)
     fun shown(i: Item, step: Int): Boolean = shown(i.part, step) && (i.parent == null || shown(i.parent, step))
 
+    /** How far every wheel turns while u goes [from] one value [to] another, in degrees clockwise; wheels that turn unevenly pass that on too. */
+    fun turned(step: Int, from: Float, to: Float): Map<String, Float> {
+        val out = HashMap<String, Float>()
+        fun by(id: String, depth: Int): Float = out.getOrPut(id) {
+            val p = byId[id] ?: return 0f
+            if (depth > 40) return 0f
+            when (val m = p.move) {
+                is Motion.Turns -> m.degrees * (to - from)
+                is Motion.Keys -> key(m, from).second[2] - key(m, to).second[2]
+                is Motion.Swings -> if (m.axis == Axis3.Z) swing(m, from) - swing(m, to) else 0f
+                is Motion.Meshed -> -by(m.with, depth + 1) * teeth(m.with) / teeth(id)
+                is Motion.Chained -> {
+                    val chain = m.by.firstOrNull { shown(byId[it], step) } ?: m.by.first()
+                    val lead = around(byId.getValue(chain)).first()
+                    wheelOn(id, around(byId.getValue(chain)))?.let { by(lead, depth + 1) * radius(lead) / radius(it) } ?: 0f
+                }
+                else -> p.on?.let { by(it, depth + 1) } ?: 0f
+            }
+        }
+        scene.parts.forEach { by(it.id, 0) }
+        return out
+    }
+
+    private fun swing(m: Motion.Swings, u: Float) = m.degrees * sin(2 * PI.toFloat() * (u / m.every + m.shift))
+
+    /** Does [chain] run over [id], or over a wheel that stands on it? */
+    fun runsOver(id: String, chain: String) = wheelOn(id, around(byId.getValue(chain))) != null
+
     /** The state after u has moved to [u]. */
     fun move(s: SceneState, u: Float, step: Int): SceneState {
-        val du = u - s.u
-        val rates = rates(step)
-        return SceneState(u, step, rates.filterValues { it != 0f }.mapValues { (id, r) -> (s.angles[id] ?: 0f) + r * du } + s.angles.filterKeys { (rates[it] ?: 0f) == 0f })
+        val more = turned(step, s.u, u)
+        return SceneState(u, step, s.angles + more.filterValues { it != 0f }.mapValues { (id, d) -> (s.angles[id] ?: 0f) + d })
     }
 
     /** Where every item is, in metres. */
@@ -125,7 +152,7 @@ class SceneModel(val scene: Scene) {
             null -> i.spot
             is Motion.Turns -> i.spot.turned(m.axis, (s.angles[p.id] ?: 0f) * (if (m.axis == Axis3.Z) -1 else 1))
             is Motion.Meshed, is Motion.Chained -> i.spot.turned(Axis3.Z, -(s.angles[p.id] ?: 0f) + (if (m is Motion.Meshed) phase(p) else 0f))
-            is Motion.Swings -> i.spot.turned(m.axis, m.degrees * sin(2 * PI.toFloat() * ((s.u - i.late) / m.every + m.shift)))
+            is Motion.Swings -> i.spot.turned(m.axis, swing(m, s.u - i.late))
             is Motion.Keys -> key(m, s.u - i.late).let { (move, turn) -> Pose(i.spot.move + move, euler(turn) * i.spot.turn) }
             is Motion.Pushed -> {
                 val pin = point(m.by, s, out)

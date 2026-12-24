@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.conceptlab.app.ask.AskCard
 import com.conceptlab.app.ask.AskExhibit
+import com.conceptlab.app.ask.Replay
 import com.conceptlab.app.ask.Asking
 import com.conceptlab.app.engine.EngineExhibit
 import com.conceptlab.app.lock.LockExhibit
@@ -69,10 +70,10 @@ import kotlinx.coroutines.withContext
 
 private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush", "knock", "thud") + (60..84).map { "note$it" }
 
-private const val PLACES = 8
+private const val PLACES = 9
 
 /** Said on the first card of a scene that ships with the app. */
-private const val RECORDED = "A recorded answer: Claude Sonnet 5.6 wrote it on 24 December 2026, unedited."
+private const val RECORDED = "A recorded answer: Claude Sonnet 5.6 wrote it on 25 December 2026, unedited."
 
 /** Machines that Claude built in this session: so many stay on the table. */
 private const val KEEP = 2
@@ -98,13 +99,13 @@ fun RoomStage() {
         val dome = r.exhibits.filterIsInstance<AskExhibit>().firstOrNull() ?: return
         if (asking is Asking.Working) return
         fun now(a: Asking.Working) = scope.launch { if (asking is Asking.Working) { asking = a; dome.named = a.parts } }
-        asking = Asking.Working(question, 0, 1, 0); dome.named = 0
+        asking = Asking.Working(question, live, 0, 1, 0); dome.named = 0
         scope.launch {
-            var turn = Asking.Working(question, 0, 1, 0)
+            var turn = Asking.Working(question, live, 0, 1, 0)
             val made = withContext(Dispatchers.IO) {
                 val hear = { text: String -> Regex("\"shape\"").findAll(text).count().let { n -> if (n != turn.parts) { turn = turn.copy(parts = n); now(turn) } } }
                 val system = ScenePrompt.system(ctx.read("FORMAT.md"), ctx.read("example-pump.json"))
-                try { SceneMaker(client(hear), system).make(question) { attempt, faults -> turn = Asking.Working(question, 0, attempt, faults); now(turn) } } catch (e: RuntimeException) {
+                try { SceneMaker(client(hear), system).make(question) { attempt, faults -> turn = Asking.Working(question, live, 0, attempt, faults); now(turn) } } catch (e: RuntimeException) {
                     Log.e(TAG, "building failed", e); Made.Failed("Something went wrong while building it. Try again.", emptyList())
                 }
             }
@@ -113,13 +114,13 @@ fun RoomStage() {
                 is Made.Ok -> {
                     val kit = withContext(Dispatchers.Default) { SceneKit(made.model).also { r.shop.prepare(SceneExhibit.meshes(it)) } }
                     val e = SceneExhibit(
-                        r.shop, kit, if (live) "Built by Claude just now" else "Built by Claude, replayed",
-                        if (live) "Built live by Claude for your question" + (if (made.attempts > 1) ", corrected ${if (made.attempts == 2) "once" else "twice"}." else ".") else "A replay: this answer was recorded earlier.",
+                        r.shop, kit, if (live) "Built by Claude just now" else "Built by Claude",
+                        if (live) "Built live by Claude for your question" + (if (made.attempts > 1) ", corrected ${if (made.attempts == 2) "once" else "twice"}." else ".") else RECORDED,
                         "made_${made.scene.id}_${System.nanoTime() % 100_000}")
                     r.exhibits.filter { it.id.startsWith("made_") && it !== r.shown }.dropLast(KEEP - 1).forEach(r::remove)
                     r.add(e)
                     Log.i(TAG, "asked: ${made.scene.title}, ${made.attempts} attempts")
-                    asking = Asking.Idle; dome.named = -1; topic = ""
+                    asking = Asking.Idle; dome.named = -1; if (live) topic = ""
                     // he may be looking at something else: then it waits on the table
                     if (r.shown === dome) r.open(e)
                 }
@@ -158,7 +159,6 @@ fun RoomStage() {
             )
         },
         initial = { content, attachments ->
-            Tuning.start(ctx)
             val t0 = System.nanoTime()
             val r = Room(Workshop())
             content.addEntity(r.root)
@@ -173,9 +173,9 @@ fun RoomStage() {
         attachments = {
             AttachmentPanel(id = "card") { if (!atDome) Card(said, words != null, controls) }
             AttachmentPanel(id = "ask") {
-                if (atDome) Plate { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
+                if (atDome) Plate { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
             }
-            for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it) } }
+            for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it, names.size) } }
         },
     )
 
@@ -183,6 +183,7 @@ fun RoomStage() {
     LaunchedEffect(room) {
         val r = room ?: return@LaunchedEffect
         val t0 = System.nanoTime()
+        launch { for (n in SOUNDS) { r.shop.load(n); withFrameNanos { } } }
         suspend fun <T> bring(what: String, cut: () -> T, meshes: (T) -> List<Pair<Mesh, Float>>, build: (T) -> Exhibit) {
             val t = System.nanoTime()
             val kit = withContext(Dispatchers.Default) { cut().also { r.shop.prepare(meshes(it)) } }
@@ -195,9 +196,8 @@ fun RoomStage() {
         bring("lock", { LockShapes.all() }, { k -> k.map { (n, m) -> m to Workshop.tileOf(when (n) { "plate", "cabinet" -> Finish.WOOD; "housing_cut" -> Finish.BRONZE_CUT; else -> Finish.BRASS }) } }) { LockExhibit(r.shop, it) }
         bring("engine", { EngineShapes.Kit() }, { k -> k.parts.flatMap { it.pieces }.map { it.mesh to Workshop.tileOf(it.finish) } + (k.quarters + k.column + k.gable + k.molecule).map { it to Workshop.TILE } }) { EngineExhibit(r.shop, it) }
         bring("watch", { WatchShapes.Kit() }, { k -> k.parts.values.flatten().map { it.mesh to Workshop.tileOf(it.finish) } + (k.coils + k.hairs).map { it to Workshop.TILE } }) { WatchExhibit(r.shop, it) }
-        for (name in listOf("bicycle", "zipper")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Built by Claude, recorded", RECORDED) }
+        for (name in listOf("steam", "heart", "musicbox")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Built by Claude", RECORDED) }
         bring("dome", { AskShapes.Kit() }, { k -> (k.bits + k.ring + k.dome + k.knob + k.mark).map { it to Workshop.TILE } + (k.foot to Workshop.tileOf(Finish.WOOD)) }) { AskExhibit(r.shop, it) }
-        for (n in SOUNDS) { r.shop.load(n); withFrameNanos { } }
         Log.i(TAG, "room built in ${(System.nanoTime() - t0) / 1_000_000} ms")
     }
 
@@ -222,8 +222,7 @@ fun RoomStage() {
             if (Tuning.value("log", 0f) > 0f && frames % 5 == 0) Log.i(TAG, "scene %.4f".format(clock))
             last = now
             atDome = r.shown is AskExhibit
-            // for tests without a key: the bundled answer, spoken slowly by a stand-in (debuggable builds only)
-            Tuning.once("ask")?.let { name -> r.open(r.exhibits.last()); build(if (name == "broken") "How does a broken machine work?" else "How does a $name work?", false) { heard -> Tuning.standIn(ctx, "$name.json", heard) } }
+            Tuning.question(ctx)?.let { (question, client) -> r.open(r.exhibits.last()); build(question, false, client) }
             val w = r.shown.let { if (it == null) Words("Concept Lab", "Take a thing and see how it works.") else it.words }
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
             controls = r.shown?.let { it.controls + ("Put it back" to { r.open(null) }) } ?: emptyList()
@@ -242,12 +241,13 @@ private val HINT = Color(0xFF9A5B12)
 private fun Context.read(asset: String) = assets.open(asset).bufferedReader().use { it.readText() }
 
 @Composable
-private fun Label(e: Exhibit) = Column(
-    Modifier.width(250.dp).clip(RoundedCornerShape(16.dp)).backgroundMaterial(true, Material.Regular).padding(horizontal = 14.dp, vertical = 10.dp),
+private fun Label(e: Exhibit, all: Int) = Column(
+    // side by side without touching, however many there are
+    Modifier.width((1400 / all.coerceAtLeast(7)).dp).clip(RoundedCornerShape(16.dp)).backgroundMaterial(true, Material.Regular).padding(horizontal = 12.dp, vertical = 10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    Text(e.question, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-    e.note?.let { Text(it, fontSize = 16.sp) }
+    Text(e.name, fontSize = if (e.name.length < 14) 23.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    e.note?.let { Text(it, fontSize = 15.sp, textAlign = TextAlign.Center) }
 }
 
 @Composable

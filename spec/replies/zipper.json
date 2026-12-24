@@ -1,0 +1,59 @@
+{
+ "format": "conceptlab/2",
+ "id": "zipper",
+ "title": "The zipper",
+ "question": "How does a zipper work?",
+ "summary": "A wedge and two narrowing walls inside the slider tip the teeth and guide them. Going up they hook together one by one; going down they are unhooked.",
+ "drive": {"kind": "slide", "part": "pull", "axis": "y", "distance": 200, "seconds": 5},
+ "parts": [
+  {"id": "board", "name": "Display board", "info": "Holds the zipper upright.", "finish": "wood", "at": [0, 0, -24], "shape": {"type": "plate", "thick": 12, "smooth": false, "outline": [[-150, 0], [150, 0], [150, 14], [70, 24], [126, 56], [142, 110], [142, 330], [124, 362], [80, 380], [0, 388], [-80, 380], [-124, 362], [-142, 330], [-142, 110], [-126, 56], [-70, 24], [-150, 14]]}},
+  {"id": "stop", "name": "Bottom stop", "info": "Joins the two tapes at the foot, so the slider cannot run off.", "finish": "copper", "at": [0, 46, -5], "shape": {"type": "plate", "thick": 26, "smooth": false, "outline": [[-44, -4], [-34, -13], [34, -13], [44, -4], [40, 10], [14, 12], [-14, 12], [-40, 10]]}},
+  {"id": "rivets", "name": "Rivets", "info": "They fix the stop through both tapes.", "finish": "steel", "at": [-26, 44, 9], "shape": {"type": "disc", "r": 5, "thick": 4}, "copies": {"count": 2, "step": [52, 0, 0]}},
+
+  {"id": "teeth_l", "name": "Left teeth", "info": "Each has a bump on top and a hollow underneath. They sit half a step lower than the right teeth.", "finish": "brass", "at": [0, 304, 0], "copies": {"count": 11, "step": [0, -24, 0], "late": -0.12}, "shape": {"type": "plate", "thick": 12, "smooth": false, "outline": [[-36, -8.5], [-25, -8.5], [-23, -4], [-12, -4], [-12, -5.9], [-6, -5.9], [-3.3, -1.2], [3.3, -1.2], [6, -5.9], [10, -5.9], [12, -3.5], [12, 3.5], [10, 5.9], [5.5, 5.9], [2.8, 10], [-2.8, 10], [-5.5, 5.9], [-12, 5.9], [-12, 4], [-23, 4], [-25, 8.5], [-36, 8.5]]},
+   "move": {"type": "keys", "keys": [
+    {"u": 0, "move": [-59, -12, 0], "turn": [0, 0, 0]},
+    {"u": 0.19, "move": [-59, -12, 0], "turn": [0, 0, 0]},
+    {"u": 0.29, "move": [-57, -11.5, 0], "turn": [0, 0, 10]},
+    {"u": 0.41, "move": [-50, -10, 0], "turn": [0, 0, 23]},
+    {"u": 0.53, "move": [-37, -7, 0], "turn": [0, 0, 31]},
+    {"u": 0.63, "move": [-24, -4, 0], "turn": [0, 0, 32]},
+    {"u": 0.73, "move": [-12, -1.5, 0], "turn": [0, 0, 25]},
+    {"u": 0.83, "move": [-4, -0.3, 0], "turn": [0, 0, 13]},
+    {"u": 0.93, "move": [0, 0, 0], "turn": [0, 0, 0]},
+    {"u": 1, "move": [0, 0, 0], "turn": [0, 0, 0]}
+   ]}},
+  {"id": "teeth_r", "name": "Right teeth", "info": "The same shape as the left ones, set half a step higher so the two rows can interleave.", "finish": "steel", "at": [0, 316, 0], "copies": {"count": 11, "step": [0, -24, 0], "late": -0.12}, "shape": {"type": "plate", "thick": 12, "smooth": false, "outline": [[36, -8.5], [25, -8.5], [23, -4], [12, -4], [12, -5.9], [6, -5.9], [3.3, -1.2], [-3.3, -1.2], [-6, -5.9], [-10, -5.9], [-12, -3.5], [-12, 3.5], [-10, 5.9], [-5.5, 5.9], [-2.8, 10], [2.8, 10], [5.5, 5.9], [12, 5.9], [12, 4], [23, 4], [25, 8.5], [36, 8.5]]},
+   "move": {"type": "keys", "keys": [
+    {"u": 0, "move": [59, -12, 0], "turn": [0, 0, 0]},
+    {"u": 0.25, "move": [59, -12, 0], "turn": [0, 0, 0]},
+    {"u": 0.35, "move": [57, -11.5, 0], "turn": [0, 0, -10]},
+    {"u": 0.47, "move": [50, -10, 0], "turn": [0, 0, -23]},
+    {"u": 0.59, "move": [37, -7, 0], "turn": [0, 0, -31]},
+    {"u": 0.69, "move": [24, -4, 0], "turn": [0, 0, -32]},
+    {"u": 0.79, "move": [12, -1.5, 0], "turn": [0, 0, -25]},
+    {"u": 0.89, "move": [4, -0.3, 0], "turn": [0, 0, -13]},
+    {"u": 0.99, "move": [0, 0, 0], "turn": [0, 0, 0]},
+    {"u": 1, "move": [0, 0, 0], "turn": [0, 0, 0]}
+   ]}},
+
+  {"id": "tape_l", "name": "Left tape", "info": "Strong cloth that carries the teeth. It bends, so the teeth can fan apart.", "finish": "cloth", "color": "#3F74C4", "on": "teeth_l", "shape": {"type": "plate", "thick": 4, "smooth": false, "outline": [[-66, -12.3], [-31, -12.3], [-31, 12.3], [-66, 12.3]]}},
+  {"id": "tape_r", "name": "Right tape", "info": "The other half of the fastening, with its own row of teeth.", "finish": "cloth", "color": "#3F74C4", "on": "teeth_r", "shape": {"type": "plate", "thick": 4, "smooth": false, "outline": [[31, -12.3], [66, -12.3], [66, 12.3], [31, 12.3]]}},
+  {"id": "stitch_l", "name": "Left stitching", "info": "Sews the tape to the clothing.", "finish": "porcelain", "on": "teeth_l", "at": [-54, 0, 2.5], "shape": {"type": "plate", "thick": 1.5, "smooth": false, "outline": [[-2, -7], [2, -7], [2, 7], [-2, 7]]}},
+  {"id": "stitch_r", "name": "Right stitching", "info": "Sews the tape to the clothing.", "finish": "porcelain", "on": "teeth_r", "at": [54, 0, 2.5], "shape": {"type": "plate", "thick": 1.5, "smooth": false, "outline": [[-2, -7], [2, -7], [2, 7], [-2, 7]]}},
+
+  {"id": "pull", "name": "Pull tab", "info": "Take it and slide: up closes, down opens.", "finish": "enamel", "color": "#D93A2B", "at": [0, 186, 14], "shape": {"type": "plate", "thick": 6, "smooth": true, "outline": [[-8, -8], [8, -8], [10, 6], [6, 18], [13, 38], [14, 54], [8, 62], [-8, 62], [-14, 54], [-13, 38], [-6, 18], [-10, 6]], "holes": [{"at": [0, 0], "r": 5}, {"at": [0, 45], "r": 7}]}, "move": {"type": "keys", "keys": [{"u": 0, "move": [0, 0, 0]}, {"u": 1, "move": [0, 200, 0]}]}},
+  {"id": "pin", "name": "Tab pin", "info": "The tab pulls the slider through this pin.", "finish": "steel", "on": "pull", "at": [0, 0, -1], "shape": {"type": "disc", "r": 5, "thick": 14}},
+  {"id": "wedge", "name": "Wedge", "info": "Stands between the two rows. Going down, it forces them apart and tips the teeth until they unhook.", "finish": "enamel", "color": "#D93A2B", "on": "pull", "at": [0, -56, -14], "shape": {"type": "plate", "thick": 18, "smooth": false, "outline": [[0, 30], [7, 42], [14, 52], [21, 63], [19, 72], [10, 76], [-10, 76], [-19, 72], [-21, 63], [-14, 52], [-7, 42]]}},
+  {"id": "body", "name": "Slider back plate", "info": "The back of the slider. Its front half is sawn off so you can look inside.", "finish": "bronze", "on": "pull", "at": [0, -56, -26], "shape": {"type": "plate", "thick": 6, "smooth": false, "outline": [[-50, -40], [50, -40], [51, -16], [57, 4], [68, 20], [83, 40], [93, 54], [80, 60], [34, 78], [-34, 78], [-80, 60], [-93, 54], [-83, 40], [-68, 20], [-57, 4], [-51, -16]]}},
+  {"id": "wall_l", "name": "Left wall", "info": "Wide at the top, narrow at the bottom: it presses the left row inwards as the slider goes up.", "finish": "copper", "on": "pull", "at": [0, -56, -14], "shape": {"type": "plate", "thick": 20, "smooth": false, "outline": [[-37.5, -40], [-50, -40], [-51, -16], [-57, 4], [-68, 20], [-83, 40], [-93, 54], [-80, 60], [-70, 43], [-57, 26], [-47, 12], [-41, 0], [-37.5, -12]]}},
+  {"id": "wall_r", "name": "Right wall", "info": "Together with the left wall it makes a funnel that squeezes the two rows into one.", "finish": "copper", "on": "pull", "at": [0, -56, -14], "shape": {"type": "plate", "thick": 20, "smooth": false, "outline": [[37.5, -40], [50, -40], [51, -16], [57, 4], [68, 20], [83, 40], [93, 54], [80, 60], [70, 43], [57, 26], [47, 12], [41, 0], [37.5, -12]]}}
+ ],
+ "steps": [
+  {"title": "Two rows, half a step apart", "text": "Every tooth has a bump on top and a hollow below. The left row sits a little lower than the right, so the teeth can take turns.", "look": ["teeth_l", "teeth_r"], "play": [0, 0.2]},
+  {"title": "A funnel squeezes them", "text": "Pull up. The slider's walls narrow towards the bottom and push the two slanting rows into one.", "look": ["wall_l", "wall_r"], "play": [0.2, 0.5]},
+  {"title": "Bump into hollow", "text": "Watch below the red wedge. Left, right, left: each new tooth swings in and traps the bump of the one before.", "look": ["teeth_l", "teeth_r"], "play": [0.5, 0.75]},
+  {"title": "Straight means locked", "text": "In a straight line each bump is held in the next hollow, with no room to slip out. Tugging the tapes sideways does not free it.", "look": ["teeth_l", "teeth_r", "stop"], "play": [0.75, 1]},
+  {"title": "The wedge opens it", "text": "Now slide back down. The red wedge runs between the rows, bends them apart and tips each tooth so its bump can leave the hollow.", "look": ["wedge"], "play": [0.3, 0.8]}
+ ]
+}

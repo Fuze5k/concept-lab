@@ -55,6 +55,26 @@ class SceneTest {
         }
     }
 
+    // Risk: a bevel deeper than the metal is thick folds the outline over itself. A rail and a small sprocket were refused for it.
+    @Test
+    fun thinShapesTakeASmallerBevel() {
+        val rail = listOf(-256 to 0, 40 to 0, 40 to 4, 31 to 6, 31 to 10, 40 to 12, 40 to 14, -256 to 14, -256 to 12, -247 to 10, -247 to 6, -256 to 4).map { (x, y) -> P2(x / 1000f, y / 1000f) }
+        val edge = Shapes.bevel(rail, 0.0014f)
+        assertTrue(edge in 0.0002f..0.0010f, "$edge")
+        fun check(line: List<P2>, thick: Float, what: String) {
+            val m = Shapes.plate(line, emptyList(), Plane.ALONG_Z, -thick / 2, thick / 2, 0.0014f)
+            val flat = Shapes.bevel(line, 0.0014f).let { if (it > 0) Shapes.inset(line, it) else line }
+            // both faces, whole and not folded
+            val faces = m.indices.chunked(3).filter { t -> t.all { m.normals[it].z > 0.99f } }.sumOf { (a, b, c) -> ((m.positions[b] - m.positions[a]).cross(m.positions[c] - m.positions[a]).length() / 2).toDouble() }
+            assertEquals(abs(Shapes.area(flat)).toDouble(), faces, abs(Shapes.area(flat)) * 0.01, what)
+        }
+        check(rail, 0.010f, "rail")
+        for (teeth in 8..90) for (pitch in listOf(0.8f, 1.1f, 1.5f, 2.2f)) if (teeth * pitch >= 6f) {
+            check(Gears.outline(teeth, teeth * pitch / 1000), 0.006f, "gear $teeth, $pitch")
+            if (teeth <= 60) check(Gears.sprocket(teeth, teeth * pitch / 1000), 0.006f, "sprocket $teeth, $pitch")
+        }
+    }
+
     // Risk: holes anywhere in a plate; the faces must cover the plate without the holes, no more and no less.
     @Test
     fun platesWithManyHolesAreCovered() {
@@ -130,7 +150,15 @@ class SceneTest {
         assertFault(pump.swap("\"on\": \"pinion\", \"at\": [0, 0, 11]", "\"on\": \"handle_grip\", \"at\": [0, 0, 11]").swap("\"on\": \"pinion\", \"at\": [52, 0, 12]", "\"on\": \"handle_arm\", \"at\": [52, 0, 12]"), "circle")
     }
 
-    private fun sample(name: String) = model(File("../../concepts/$name.json").readText())
+    private fun sample(name: String) = model(listOf("concepts", "spec/replies").map { File("../../$it/$name.json") }.first(File::exists).readText())
+
+    // Risk: a change to the program that quietly breaks what Claude has written. Every reply it ever gave has to pass as it came.
+    @Test
+    fun everyRecordedReplyIsBuilt() {
+        val all = listOf("concepts", "spec/replies").flatMap { File("../../$it").listFiles()!!.toList() }.filter { it.extension == "json" }
+        assertTrue(all.size >= 11, "${all.size}")
+        for (f in all) model(f.readText()).let { m -> assertTrue(m.triangles in 1000..90_000, f.name); m.scene.parts.forEach { p -> m.meshOrNull(p) } }
+    }
 
     // Risk: rollers that ride on the tips of the teeth. In every gear, however long it has run, each roller on a wheel lies in a gap.
     @Test
@@ -174,7 +202,7 @@ class SceneTest {
 
     @Test
     fun theSlideFollowsTheHandAndEveryStepRunsItsStretch() {
-        val m = sample("zipper")
+        val m = sample("zipper-first")
         val p = ScenePlayer(m)
         p.grab("pull", dev.conceptlab.core.shape.V3(0f, 0f, 0f))
         p.pull(dev.conceptlab.core.shape.V3(0f, m.scene.drive.distance / 2, 0f))
@@ -242,7 +270,7 @@ class SceneTest {
         assertTrue("post" !in p && "cylinder" !in p, "what stands still has no force to pass on")
         val b = sample("bicycle").force
         assertEquals(0, b["crank"]); assertEquals(0, b["ring_32"]); assertEquals(1, b["chain_mid"]); assertEquals(2, b["hub"]); assertEquals(2, b["tyre"])
-        val z = sample("zipper").force
+        val z = sample("zipper-first").force
         assertTrue(z.values.toSet().size in 3..7, z.toString())
         val player = ScenePlayer(sample("bicycle"))
         val c = player.model.centre("crank")
@@ -266,6 +294,20 @@ class SceneTest {
         val heard = ArrayList<Int>()
         while (p.state.u < 6f) { p.advance(0.016f); p.drainVoices().forEach { heard.add(it.note!!) } }
         assertEquals(2, heard.count { it == 78 }, "once in three turns"); assertEquals(6, heard.count { it == 70 }, "once a turn")
+    }
+
+    // Risk: right machines refused for being unusual: a cylinder that lies on its side, a chain whose first wheel turns to and fro.
+    @Test
+    fun unusualMachinesAreUnderstood() {
+        val dir = File("../../spec/replies")
+        val text = File("../../concepts/steam.json").readText()
+        val steam = model(text)
+        assertTrue(steam.scene.parts.any { it.inside == "cylinder" })
+        assertFault(text.swap("[[5, 0], [36, 0], [36, 94], [0, 94], [0, 88], [30, 88]", "[[5, 0], [36, 0], [36, 44], [0, 44], [0, 38], [30, 38]"), "stay inside")
+        val d = model(File(dir, "differential.json").readText())
+        val turned = d.turned(0, 0f, 1f)
+        assertEquals(turned.getValue("r_low"), turned.getValue("rw_spr"), 0.1f, "the chain hands the turn on")
+        assertTrue(abs(turned.getValue("r_low") - turned.getValue("l_low")) > 30f, "in the bend the wheels differ")
     }
 
     private class Scripted(private vararg val replies: String) : ModelClient {

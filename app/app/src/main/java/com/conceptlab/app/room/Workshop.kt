@@ -37,6 +37,10 @@ import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -99,9 +103,12 @@ class Workshop {
 
     /**
      * Hands shapes to the renderer ahead of time. While it draws, each of these calls waits for it, so they are made beside the main thread;
-     * [mesh] then finds them.
+     * several at once; [mesh] then finds them.
      */
-    fun prepare(all: List<Pair<Mesh, Float>>) { for ((m, tile) in all) ready[m] = tile to hand(m, "ready", tile) }
+    suspend fun prepare(all: List<Pair<Mesh, Float>>) = coroutineScope {
+        val next = AtomicInteger()
+        repeat(HANDS) { launch(Dispatchers.Default) { while (true) { val (m, tile) = all.getOrNull(next.getAndIncrement()) ?: break; ready[m] = tile to hand(m, "ready", tile) } } }
+    }
 
     fun mesh(m: Mesh, name: String, tile: Float = TILE): MeshResource = ready.remove(m)?.takeIf { it.first == tile }?.second ?: hand(m, name, tile)
 
@@ -167,7 +174,11 @@ class Workshop {
         try { sounds[sound] = AudioResource.load(sound, "asset://sound/$sound.wav", LoadType.FROM_ASSETS) } catch (e: Exception) { Log.e(TAG, "sound $sound did not load", e) }
     }
 
+    /** Set while a thing that stands on the shelf moves: only the one on stage is heard. */
+    var quiet = false
+
     fun play(name: String) {
+        if (quiet) return
         val playing = sounds[name]?.let { voice.playAudio(it) }
         Log.i(TAG, "sound $name ${if (playing != null) "started" else "missing"}")
     }
@@ -210,6 +221,9 @@ class Workshop {
     }
 
     companion object {
+        /** So many shapes are handed over at the same time. */
+        private const val HANDS = 4
+
         const val TILE = 0.12f
 
         fun tileOf(f: Finish) = when { f == Finish.WOOD -> 0.42f; f.name.endsWith("_CUT") -> 0.16f; else -> TILE }

@@ -23,7 +23,7 @@ import dev.conceptlab.core.shape.V3
 class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit {
     val machine = EngineMachine()
     override val id = "engine"
-    override val question = "How does an engine turn fire into motion?"
+    override val name = "Engine"
     override val size = 0.98f
     override val wide = 0.40f
     override val root = Entity().named("exhibit_engine")

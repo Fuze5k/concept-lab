@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Points, clicks and drags in the room through the emulator's own controller (its local test server).
 Usage: tools/hand.py tap PLACE | tools/hand.py drag PLACE DX DY DZ [seconds] | tools/hand.py turn PLACE X Y DEGREES [seconds]
-turn goes round the point X,Y of the room, clockwise. PLACE is a name (key_steel, key_gold, bow, lock...) or X,Y,Z in metres of the room. The emulator must have been started by tools/emulator.sh."""
+turn goes round the point X,Y of the room, clockwise. PLACE is a name (key_steel, key_gold, bow, lock...) shelf_ID, mm:X,Y,Z in a scene, or X,Y,Z in metres of the room. The emulator must have been started by tools/emulator.sh."""
 import json
 import math
 import socket
 import struct
+import subprocess
 import sys
 import time
 import uuid
@@ -35,14 +36,24 @@ PLACES = {"key_steel": lock(0.284, 0.0, -0.062), "key_gold": lock(0.386, 0.0, -0
           "dial_power": engine(-0.024, 0.056, 0.140), "dial_exhaust": engine(-0.024, 0.086, 0.125)}
 
 
-# the things in the library, from the left (Room.spot)
-SHELF = ("lock", "engine", "watch", "bicycle", "zipper", "ask")
-PLACES.update({"shelf_" + n: ((i - (len(SHELF) - 1) / 2) * 1.24 / len(SHELF), 1.33, -0.98) for i, n in enumerate(SHELF)})
-
-
-# the parts of the two scenes that are taken by hand
 PLACES.update({"key_top": watch(-0.105, 0.128 + 0.045, 0.04), "balance": watch(0.1168, 0.2231, 0.03), "balance_right": watch(0.1168 + 0.045, 0.2231, 0.03)})
-PLACES.update({"crank": (0.17, 1.40, -0.93), "pull": (0.0, 1.50, -0.98)})
+
+
+def said(what):
+    """The rest of the app's last log line that has [what] in it."""
+    log = subprocess.run(["adb", "logcat", "-d", "-s", "ConceptLab"], capture_output=True, text=True).stdout
+    return [l for l in log.splitlines() if what in l][-1].split(what)[1]
+
+
+def place_of(name):
+    """shelf_NAME: a thing in the library. mm:X,Y,Z: a point of the scene on stage, in the scene's own millimetres."""
+    if name.startswith("shelf_"):
+        return float(dict(x.split("=") for x in said(": shelf ").split())[name[6:]]), 1.33, -0.98
+    if name.startswith("mm:"):
+        x, y, z = (float(v) / 1000 for v in name[3:].split(","))
+        k = float(said(" size "))
+        return TABLE[0] + k * x, TABLE[1] + k * (y + 0.030), TABLE[2] + k * z
+    return PLACES.get(name) or tuple(map(float, name.split(",")))
 
 
 def read(s, n):
@@ -82,7 +93,7 @@ def finish(action):
 
 
 verb, place = sys.argv[1:3]
-at = PLACES.get(place) or tuple(map(float, place.split(",")))
+at = place_of(place)
 for _ in range(40):  # an action that is still under way holds the hand
     try:
         call(op="set_interaction_mode", mode="controller_right")
@@ -95,6 +106,8 @@ if verb == "tap":
     a = call(op="inject_guest_tap", source="controller", hand="right", x=x, y=y, holdMs=250)
 elif verb == "turn":
     cx, cy, degrees = map(float, sys.argv[3:6])
+    if place.startswith("mm:"):  # then the middle is given in millimetres too
+        cx, cy = place_of(f"mm:{cx},{cy},0")[:2]
     seconds = float(sys.argv[6]) if len(sys.argv) > 6 else 2.0
     path = []
     for i in range(37):

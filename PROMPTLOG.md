@@ -58,3 +58,14 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
 - The watch: the agent designed an escapement whose wheel is not animated. Each step the program moves the fork with the balance's pin and lets the
   pushed wheel turn until a tooth meets a stone, with the same outlines that are drawn. First run of the test: 12.07 and 11.93 degrees per swing.
 - After winding the watch, the agent compared the machines and found the engine had no such moment. Now it stands cold until it is cranked past the spark.
+- Machines by Claude got a voice (`sounds` in the format, with a rule: a part can only be heard while it moves), a light that follows the force, and
+  a card that says whether the answer was recorded or live. A failed check now shows its faults and offers another try.
+- Nine more replies of `claude-sonnet-5-6`, made the same way as the first two (subagents of Claude Code that saw only the request, effort high):
+  zipper again, sewing machine, umbrella, music box twice, heart, differential, click pen, locomotive. All are in the repository, unedited.
+- What the check refused at first, and why. Music box: 19 and more keys in a motion, our limit of 16 was arbitrary (now 24; Claude's corrected second
+  reply had passed too). Locomotive: our bevel cut deeper than the rail's 2 mm flange; then our check knew only upright cylinders, and this one lies.
+  Differential: the same bevel on small sprockets; then chains were only understood when driven at a constant speed, and this one runs to and fro.
+  With the first two scenes that makes five of eleven, all faults of the program. We found no reply with wrong mechanics that the check could name.
+- The music box was asked a second time after sounds came into the format, because the first answer had none. The zipper was asked again after the
+  prompt had been improved. The scenes on the table were chosen by looks from these eleven.
+- The remote control for tests and stills moved into the debug build. `tools/release.sh` looks for its name in both builds.

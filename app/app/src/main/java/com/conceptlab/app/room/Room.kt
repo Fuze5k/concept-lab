@@ -103,6 +103,7 @@ class Room(val shop: Workshop) {
         val gap = ((ROW - widths.sum()) / (slots.size - 1).coerceAtLeast(1)).coerceIn(0.012f, 0.11f)
         var x = -(widths.sum() + gap * (slots.size - 1)) / 2
         slots.forEachIndexed { i, s -> s.home = V3(x + widths[i] / 2, 0f, 0f); x += widths[i] + gap }
+        Log.i(TAG, "shelf " + slots.joinToString(" ") { "${it.exhibit.id}=%.3f".format(it.home.x) })
     }
 
     fun open(e: Exhibit?) {
@@ -110,7 +111,7 @@ class Room(val shop: Workshop) {
         shown?.let { old -> old.letGo(); old.rest() }
         shown = e
         e?.taken()
-        Log.i(TAG, "on stage: ${e?.id ?: "library"}")
+        Log.i(TAG, "on stage: ${e?.id ?: "library"} size ${e?.size ?: SMALL}")
     }
 
     /** The exhibit this part belongs to. */
@@ -131,7 +132,8 @@ class Room(val shop: Workshop) {
         Tuning.once("open")?.let { id -> open(exhibits.firstOrNull { it.id == id }) }
         Tuning.once("tap")?.let { name -> shown?.tap(find(shown!!.root, name)) }
         Tuning.once("mark")?.let { blink = 0.7f; Log.i(TAG, "mark") }
-        for (s in slots) if (s.holder.enabled) s.exhibit.tick(dt)
+        for (s in slots) if (s.holder.enabled) { shop.quiet = s.exhibit !== shown; s.exhibit.tick(dt) }
+        shop.quiet = false
         settle(dt)
         light(dt)
     }
@@ -157,7 +159,8 @@ class Room(val shop: Workshop) {
         labels.forEachIndexed { i, l ->
             val s = slots.getOrNull(i)
             l.enabled = s != null && shown == null && s.scale > 0.24f
-            if (s != null) l.place(Pose(V3(s.at.x, 0.030f, 0.150f), Q.x(-38f)))
+            // each turned a little towards the player's head
+            if (s != null) l.place(Pose(V3(s.at.x, 0.030f, 0.150f), Q.y(0.35f * Math.toDegrees(atan2(-s.at.x.toDouble(), -TABLE_Z - 0.15)).toFloat()) * Q.x(-38f)))
         }
     }
 
@@ -190,7 +193,7 @@ class Room(val shop: Workshop) {
         const val TABLE_Y = 1.26f
         const val TABLE_Z = -1.0f
         const val SMALL = 0.30f
-        private const val ROW = 1.30f
+        private const val ROW = 1.34f
         const val ASK = "ask"
         private const val KEY_LIGHT = 1500f
         private const val RIM_LIGHT = 420f

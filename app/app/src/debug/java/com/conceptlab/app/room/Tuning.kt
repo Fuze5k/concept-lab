@@ -1,11 +1,11 @@
 package com.conceptlab.app.room
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
+import com.conceptlab.app.ask.Replay
 import dev.conceptlab.core.ModelClient
 
 /**
- * Lamps, taps and frozen moments from the command line, for stills. Works in debuggable builds only:
+ * Lamps, taps and frozen moments from the command line, for stills. Only the debug build has this file, the release build has an empty one:
  * `adb shell setprop debug.conceptlab "key=900,open=lock,tap=key_gold#1,hold=READY:0.5"`. A tap counts once per different text.
  */
 internal object Tuning {
@@ -14,12 +14,9 @@ internal object Tuning {
     private var values = emptyMap<String, String>()
     private var frame = 0
     private val used = HashMap<String, String>()
-    private var on = false
-
-    fun start(ctx: Context) { on = ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
 
     fun read() {
-        if (!on || frame++ % 12 != 0) return
+        if (frame++ % 12 != 0) return
         val now = runCatching { get.invoke(null, "debug.conceptlab") as String }.getOrDefault("")
         if (now != raw) { raw = now; values = now.split(',').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') } }
     }
@@ -32,14 +29,12 @@ internal object Tuning {
 
     fun value(name: String, normal: Float) = values[name]?.toFloatOrNull() ?: normal
 
-    /** Answers like the model would, from a bundled file and in ten seconds. */
-    fun standIn(ctx: Context, asset: String, heard: (String) -> Unit) = ModelClient { _, _ ->
-        // "broken" is the bicycle with a chain wheel that does not fit
-        val broken = asset.startsWith("broken")
-        val text = ctx.assets.open(if (broken) "bicycle.json" else asset).bufferedReader().use { it.readText() }.let { if (broken) it.replaceFirst("\"teeth\": 16", "\"teeth\": 15") else it }
-        Thread.sleep(2500)
-        for (i in 1..30) { Thread.sleep(if (broken) 60 else 250); heard(text.take(text.length * i / 30)) }
-        text
+    /** "ask=broken" puts a question whose answer cannot work: the bicycle with a chain wheel that does not fit. "ask=SEWING" plays that replay. */
+    fun question(ctx: Context): Pair<String, ((String) -> Unit) -> ModelClient>? {
+        val name = once("ask") ?: return null
+        Replay.entries.firstOrNull { it.name == name }?.let { r -> return r.question to { heard -> r.client(ctx, heard) } }
+        val text = ctx.assets.open("replies/bicycle.json").bufferedReader().use { it.readText() }.replaceFirst("\"teeth\": 16", "\"teeth\": 15")
+        return "How does a broken machine work?" to { heard -> ModelClient { _, _ -> for (i in 1..30) { Thread.sleep(90); heard(text.take(text.length * i / 30)) }; text } }
     }
 
     /** A command, given out once. */

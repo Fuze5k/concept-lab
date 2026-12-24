@@ -20,12 +20,12 @@ import com.pico.spatial.ui.design.TextField
 /** What became of the question. */
 sealed interface Asking {
     data object Idle : Asking
-    data class Working(val topic: String, val parts: Int, val attempt: Int, val faults: Int) : Asking
+    data class Working(val topic: String, val live: Boolean, val parts: Int, val attempt: Int, val faults: Int) : Asking
     data class Failed(val topic: String, val why: String, val faults: List<String>) : Asking
 }
 
 @Composable
-fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, onKey: (String) -> Unit, build: () -> Unit, another: () -> Unit, back: () -> Unit) =
+fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, onKey: (String) -> Unit, build: () -> Unit, replay: (Replay) -> Unit, another: () -> Unit, back: () -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (now) {
             is Asking.Idle -> {
@@ -35,11 +35,14 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
                 TextField(key, onKey, Modifier.fillMaxWidth().height(60.dp), textStyle = TextStyle(fontSize = 23.sp), placeholder = { Text("Your Anthropic API key", fontSize = 21.sp) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 Text("The key stays in memory only. One machine takes two to four minutes and costs about 0.20 to 0.30 dollars, more if it needs corrections.", fontSize = 17.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("Build it", build, topic.isNotBlank() && key.isNotBlank()); Chip("Put it back", back) }
+                Text("No key? See a recorded answer checked and built:", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (r in Replay.entries) Chip(r.button, { replay(r) }) }
             }
             is Asking.Working -> {
                 Text(now.topic, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                 Text(when {
                     now.attempt > 1 -> "The check found ${now.faults} ${if (now.faults == 1) "fault" else "faults"}. Claude is correcting ${if (now.faults == 1) "it" else "them"}, try ${now.attempt} of 3."
+                    !now.live && now.parts == 0 -> "A recorded answer, played back faster than it was written."
                     now.parts == 0 -> "Claude is thinking the mechanism through."
                     else -> "${now.parts} parts so far."
                 }, fontSize = 23.sp)
@@ -58,4 +61,4 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
     }
 
 @Composable
-private fun Chip(name: String, act: () -> Unit, enabled: Boolean = true) = ButtonChip(label = { Text(name, fontSize = 19.sp) }, onClick = act, enabled = enabled)
+private fun Chip(name: String, act: () -> Unit, enabled: Boolean = true) = ButtonChip(label = { Text(name, fontSize = 19.sp, maxLines = 1) }, onClick = act, enabled = enabled)

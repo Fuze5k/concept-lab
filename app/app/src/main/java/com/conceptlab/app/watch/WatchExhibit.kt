@@ -29,7 +29,7 @@ import kotlin.math.sin
 class WatchExhibit(private val shop: Workshop, kit: WatchShapes.Kit) : Exhibit {
     val machine = WatchMachine()
     override val id = "watch"
-    override val question = "How does a watch keep time?"
+    override val name = "Watch"
     override val size = 1.5f
     override val wide = 0.38f
     override val root = Entity().named("exhibit_watch")

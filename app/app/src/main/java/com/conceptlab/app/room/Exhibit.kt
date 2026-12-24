@@ -9,8 +9,8 @@ data class Words(val title: String, val body: String, val hint: String? = null, 
 interface Exhibit {
     val id: String
 
-    /** The question on its label. */
-    val question: String
+    /** The name on its label. */
+    val name: String
 
     /** A second, smaller line on the label. */
     val note: String? get() = null
