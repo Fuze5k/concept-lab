@@ -106,6 +106,7 @@ class Room(val shop: Workshop) {
         if (e === shown) return
         shown?.let { old -> old.letGo(); old.rest() }
         shown = e
+        e?.taken()
         Log.i(TAG, "on stage: ${e?.id ?: "library"}")
     }
 

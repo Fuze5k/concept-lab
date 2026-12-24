@@ -25,6 +25,9 @@ interface Exhibit {
     /** 1 when the room should step back into the dark. */
     val dusk: Float
 
+    /** It has been picked from the table. */
+    fun taken() = Unit
+
     fun tick(dt: Float)
 
     /** [part] is the thing under the pointer. */

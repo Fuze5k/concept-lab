@@ -1,7 +1,7 @@
 # Concept Lab
 
 Machines you can take in your hands, on a table in your room, for PICO OS 6. Pick the gold key and turn it: five pins line up, the plug
-turns, the bolt draws back, the door opens. Turn the wheel of an engine and watch the four strokes. Or ask how something works: Claude
+turns, the bolt draws back, the door opens. Crank a cold engine until it fires. Wind a watch, then hold its balance and time stands still. Or ask how something works: Claude
 describes a real mechanism, the app works out its mechanics, and it stands on the table for you to turn.
 
 Built for the PICO Space Program "Build with AI" competition (native track, Kotlin and the PICO Spatial SDK).
@@ -16,7 +16,8 @@ tested against a local stand-in server only.
 | Thing | What the hand does | Made by |
 | --- | --- | --- |
 | Pin tumbler lock | take a key; turn the right one | shapes and motion in Kotlin, `core/lock` |
-| Four-stroke engine | turn the wheel, or touch a stroke on the dial | shapes and motion in Kotlin, `core/engine` |
+| Four-stroke engine | crank the cold engine until it fires; turn the wheel, or touch a stroke on the dial | shapes and motion in Kotlin, `core/engine` |
+| Inside of a watch | wind it with the key; hold or turn the balance | shapes and motion in Kotlin, `core/watch` |
 | Bicycle gears | turn any wheel; "Next" changes the gear | Claude, `concepts/bicycle.json` |
 | Zipper | pull the slider up and down | Claude, `concepts/zipper.json` |
 | Glass dome | type a question | becomes whatever Claude answers |
@@ -41,11 +42,11 @@ The two bundled scenes are the first replies of `claude-sonnet-5-6`, unedited. H
 
 ## Code
 
-- `core/` is plain Kotlin without Android or the SDK: geometry, the lock, the engine, scenes, the API client.
-- `app/` is the PICO app: `room/` (table, light, sound, gestures, cards), `lock/`, `engine/`, `ask/`.
-- `tools/preview.sh OUT lock|engine|scene FILE.json` draws any of it offline, without the emulator; `check FILE.json` prints the faults.
-- `tools/build.sh test` builds the APK and runs the tests (30: the engine through all 720 degrees, every legal gear, rollers in their gaps,
-  broken replies, the API stream).
+- `core/` is plain Kotlin without Android or the SDK: geometry, the lock, the engine, the watch, scenes, the API client.
+- `app/` is the PICO app: `room/` (table, light, sound, gestures, cards), `lock/`, `engine/`, `watch/`, `ask/`.
+- `tools/preview.sh OUT lock|engine|watch|scene FILE.json` draws any of it offline, without the emulator; `check FILE.json` prints the faults.
+- `tools/build.sh test` builds the APK and runs the tests (35: the engine through all 720 degrees, forty swings of the escapement with no tooth
+  inside a stone, every legal gear, rollers in their gaps, broken replies, the API stream).
 - `tools/hand.py` points, clicks and drags with the emulator's controller; `tools/make_sounds.py` and `tools/make_studio.py` make the
   sounds and the light map from nothing.
 

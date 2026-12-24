@@ -31,6 +31,9 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     private val movers: List<Workshop.Mover>
     private val quarters = Stroke.entries.map { shop.own(Finish.ENAMEL, EngineShapes.COLOURS[it.ordinal]) }
 
+    private val rim = shop.own(Finish.GOLD, smooth = true)
+    private val knobs = shop.own(Finish.ENAMEL, 0xB3261E)
+    private var clock = 0f
     private val gas = shop.shining(false)
     private val column = Entity().named("gas")
     private val inside = shop.own(Finish.LIGHT)
@@ -46,7 +49,7 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     init {
         root.addChild(body)
         body.place(Vector3(0f, EngineShapes.AXIS_Y, EngineShapes.AXIS_Z))
-        movers = shop.assemble(kit.parts, body)
+        movers = shop.assemble(kit.parts, body, mapOf("rim" to rim, "knobs" to knobs))
         for (s in Stroke.entries) {
             val e = Entity().named("dial_${s.name.lowercase()}")
             e.addChild(shop.part("quarter_${s.ordinal}", kit.quarters[s.ordinal], quarters[s.ordinal]))
@@ -78,7 +81,13 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
             EngineSound.SPARK -> "spark"
             EngineSound.FIRE -> "fire"
             EngineSound.STOP -> "stop"
+            EngineSound.START -> "start"
         })
+        clock += dt
+        // cold, the wheel asks to be turned
+        val ask = if (!machine.started && machine.mode != EngineMachine.Mode.HAND) Workshop.asks(clock) else 0f
+        rim.setEmissiveColor(Workshop.glowing(0xFFC060, 0.40f * ask))
+        knobs.setEmissiveColor(Workshop.glowing(0xFF4030, 0.02f + 0.8f * ask))
         val a = machine.angle
         if (a == drawn) return
         drawn = a
@@ -133,7 +142,7 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     override fun tap(part: Entity?) {
         val name = part?.getName().orEmpty()
         val stroke = Stroke.entries.firstOrNull { name == "dial_${it.name.lowercase()}" }
-        if (stroke != null) machine.goTo(stroke) else machine.runOrStop()
+        if (stroke != null) machine.goTo(stroke) else if (!machine.started) machine.push() else machine.runOrStop()
     }
 
     override fun take(part: Entity?) = part?.getName()?.startsWith("dial_") != true
@@ -144,15 +153,23 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     override fun drag(x: Float, y: Float, z: Float) = machine.pull(gripX + x, gripY + y)
     override fun letGo() = machine.letGo()
 
-    override val controls get() = listOf((if (machine.mode == EngineMachine.Mode.RUNNING) "Stop" else "Let it run") to { machine.runOrStop() })
+    override val controls get() = if (!machine.started) emptyList() else listOf((if (machine.mode == EngineMachine.Mode.RUNNING) "Stop" else "Let it run") to { machine.runOrStop() })
 
-    override val words get() = when (machine.stroke) {
+    override val words get() = when {
+        !machine.started && machine.fresh -> Words("An engine, cold", "Nothing burns yet, so nothing moves. It needs a hand to begin.", "Turn the big wheel")
+        machine.since < 4.5f -> Words("It runs", "The fire turns the wheel now. The heavy wheel carries the piston through the three strokes that give nothing.")
+        !machine.started -> strokes().copy(hint = "Keep turning")
+        else -> strokes().let { if (machine.fresh || machine.angle < 1500f) it.copy(hint = "Turn the wheel, or touch a colour on the dial") else it }
+    }
+
+    private fun strokes() = when (machine.stroke) {
         Stroke.INTAKE -> Words("1  Intake", "The piston goes down and draws fresh fuel and air in past the open left valve.")
         Stroke.COMPRESSION -> Words("2  Compression", "Both valves are shut. The piston squeezes the mixture into the small space at the top.")
         Stroke.POWER -> Words("3  Power", "A spark lights it. The hot gas pushes the piston down: only this stroke gives work.")
         Stroke.EXHAUST -> Words("4  Exhaust", "The right valve opens and the rising piston pushes the burnt gas out.")
-    }.let { if (machine.fresh && machine.angle < 900f) it.copy(hint = "Turn the wheel, or touch a colour on the dial") else it }
+    }
 
     override val dusk get() = 0.14f + 0.62f * Engine.flame(machine.angle).second
+    override fun taken() { machine.cold(); drawn = Float.NaN; tick(0f) }
     override fun rest() { machine.reset(); drawn = Float.NaN; tick(0f) }
 }

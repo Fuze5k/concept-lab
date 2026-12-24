@@ -120,4 +120,25 @@ class EngineTest {
         while (m.angle < 1440f) { m.advance(1 / 60f); heard.addAll(m.drainSounds()) }
         assertEquals("one fire in two turns", 2, heard.count { it == EngineSound.FIRE })
     }
+
+    // Risk: a cold engine that starts by itself, or that never starts under the hand.
+    @Test
+    fun aColdEngineStartsUnderTheHand() {
+        val m = EngineMachine()
+        m.cold()
+        repeat(300) { m.advance(0.016f) }
+        assertEquals("cold it stands still", 24f, m.angle, 0.01f)
+        fun at(deg: Float) = Math.toRadians(deg.toDouble()).let { (0.13f * Math.sin(it)).toFloat() to (0.13f * Math.cos(it)).toFloat() }
+        at(0f).let { m.grab(it.first, it.second) }
+        // two strokes by hand, about a turn; a short turn is not enough
+        for (i in 1..40) { at(i * 5f).let { m.pull(it.first, it.second) }; m.advance(0.016f) }
+        assertTrue("not yet", !m.started)
+        for (i in 41..100) { at(i * 5f).let { m.pull(it.first, it.second) }; m.advance(0.016f) }
+        assertTrue("it runs", m.started && m.mode == EngineMachine.Mode.RUNNING)
+        assertTrue(EngineSound.START in m.drainSounds())
+        m.letGo()
+        val before = m.angle
+        repeat(300) { m.advance(0.016f) }
+        assertTrue("and goes on without him", m.angle > before + 300f && m.mode == EngineMachine.Mode.RUNNING)
+    }
 }

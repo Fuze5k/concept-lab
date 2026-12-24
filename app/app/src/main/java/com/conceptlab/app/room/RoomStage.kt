@@ -37,6 +37,7 @@ import com.conceptlab.app.ask.AskExhibit
 import com.conceptlab.app.ask.Asking
 import com.conceptlab.app.engine.EngineExhibit
 import com.conceptlab.app.lock.LockExhibit
+import com.conceptlab.app.watch.WatchExhibit
 import com.pico.spatial.ui.design.ButtonChip
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
@@ -60,11 +61,12 @@ import dev.conceptlab.core.shape.Mesh
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
+import dev.conceptlab.core.watch.WatchShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop")
+private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush")
 
 private const val PLACES = 7
 
@@ -185,6 +187,7 @@ fun RoomStage() {
         }
         bring("lock", { LockShapes.all() }, { k -> k.map { (n, m) -> m to Workshop.tileOf(when (n) { "plate", "cabinet" -> Finish.WOOD; "housing_cut" -> Finish.BRONZE_CUT; else -> Finish.BRASS }) } }) { LockExhibit(r.shop, it) }
         bring("engine", { EngineShapes.Kit() }, { k -> k.parts.flatMap { it.pieces }.map { it.mesh to Workshop.tileOf(it.finish) } + (k.quarters + k.column + k.gable + k.molecule).map { it to Workshop.TILE } }) { EngineExhibit(r.shop, it) }
+        bring("watch", { WatchShapes.Kit() }, { k -> k.parts.values.flatten().map { it.mesh to Workshop.tileOf(it.finish) } + (k.coils + k.hairs).map { it to Workshop.TILE } }) { WatchExhibit(r.shop, it) }
         for (name in listOf("bicycle", "zipper")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it) }
         bring("dome", { AskShapes.Kit() }, { k -> (k.bits + k.ring + k.dome + k.knob + k.mark).map { it to Workshop.TILE } + (k.foot to Workshop.tileOf(Finish.WOOD)) }) { AskExhibit(r.shop, it) }
         for (n in SOUNDS) { r.shop.load(n); withFrameNanos { } }

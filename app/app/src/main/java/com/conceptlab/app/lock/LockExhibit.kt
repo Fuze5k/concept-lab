@@ -43,6 +43,8 @@ class LockExhibit(private val shop: Workshop, cut: Map<String, Mesh>) : Exhibit 
     private val drivers = List(5) { Entity().named("driver_$it") }
     private val springs = List(5) { Entity().named("spring_$it") }
     private val keys = KeyId.entries.associateWith { Entity().named("key_${it.name.lowercase()}") }
+    private val metals = KeyId.entries.associateWith { shop.own(if (it == KeyId.GOLD) Finish.GOLD else Finish.NICKEL) }
+    private var staged = false
     private val keyOf = keys.entries.associate { (k, e) -> e.id to k }
     private val bolt = shop.part("bolt", cut.getValue("bolt"), Finish.STEEL)
     private val door = Entity().named("door")
@@ -90,7 +92,7 @@ class LockExhibit(private val shop: Workshop, cut: Map<String, Mesh>) : Exhibit 
             body.addChild(springs[i])
         }
         for ((k, e) in keys) {
-            e.addChild(shop.part("key_metal_${k.ordinal}", cut.getValue("key_metal_${k.ordinal}"), if (k == KeyId.GOLD) Finish.GOLD else Finish.NICKEL))
+            e.addChild(shop.part("key_metal_${k.ordinal}", cut.getValue("key_metal_${k.ordinal}"), metals.getValue(k)))
             e.addChild(shop.part("key_groove_${k.ordinal}", cut.getValue("key_groove"), Finish.SHADOW))
             shop.touchable(e, Vector3(0.36f, 0.115f, 0.05f), Vector3(0.065f, -0.005f, 0f), hover = true)
             body.addChild(e)
@@ -136,11 +138,14 @@ class LockExhibit(private val shop: Workshop, cut: Map<String, Mesh>) : Exhibit 
 
     override val dusk get() = when (machine.phase) { Phase.LINING_UP -> 1f; Phase.READY -> 0.8f; Phase.TURNING -> 0.55f; Phase.OPEN -> 0.30f; else -> 0f }
 
-    override fun rest() { machine.reset(); settled = 0f; tick(0f) }
+    override fun taken() { staged = true }
+    override fun rest() { staged = false; machine.reset(); settled = 0f; tick(0f) }
 
     override fun tick(dt: Float) {
         clock += dt
         if (!Tuning.held(machine.phase.name, machine.time)) machine.advance(dt)
+        // the keys ask to be taken, one after the other
+        for ((k, m) in metals) m.setEmissiveColor(Workshop.glowing(if (k == KeyId.GOLD) 0xFFC060 else 0xDDE6F0, if (staged && machine.phase == Phase.WAITING) 0.30f * Workshop.asks(clock + k.ordinal * 1.2f) else 0f))
         val m = machine
         // nothing but the hanging keys moves once a resting phase has settled: leave the rest of the scene alone
         val resting = m.phase == Phase.WAITING || (m.phase == Phase.STUCK && m.turn == 0f)

@@ -73,14 +73,14 @@ class Workshop {
     /** Frees what an exhibit had made for itself with [own], once its entities are gone. */
     fun release(mine: List<Material>) { made.removeAll(mine.toSet()); mine.forEach { runCatching { it.close() } } }
 
-    fun own(f: Finish, rgb: Int = f.rgb): PhysicallyBasedMaterial {
+    fun own(f: Finish, rgb: Int = f.rgb, smooth: Boolean = false): PhysicallyBasedMaterial {
         val m = PhysicallyBasedMaterial.create(if (f == Finish.GLASS) BlendingMode.TRANSPARENT else BlendingMode.OPAQUE)
         // the walnut picture carries its own colour
         // the renderer frees a material as soon as nothing wears it, and ours change clothes
         m.toGlobal()
         made.add(m)
         m.setBaseColor(when { f == Finish.WOOD -> Color4(1f, 1f, 1f, 1f); f.metal -> plain(rgb); else -> colour(rgb, if (f == Finish.GLASS) 0.24f else 1f) })
-        when {
+        if (!smooth) when {
             f == Finish.WOOD -> m.setBaseColorTexture(walnut)
             f.name.endsWith("_CUT") || f == Finish.BLUED -> m.setBaseColorTexture(sawn)
             f.metal && f != Finish.SHADOW -> m.setBaseColorTexture(brushed)
@@ -117,8 +117,8 @@ class Workshop {
     class Mover(val entity: Entity, val pose: (Float) -> Pose)
 
     /** Builds a machine under [into] and returns what has to be moved, one entity for all that moves together. */
-    fun assemble(parts: List<Group>, into: Entity): List<Mover> = parts.mapNotNull { g ->
-        val made = g.pieces.map { p -> part(p.name, p.mesh, if (p.rgb == p.finish.rgb) of(p.finish) else own(p.finish, p.rgb), tileOf(p.finish)) }
+    fun assemble(parts: List<Group>, into: Entity, coats: Map<String, Material> = emptyMap()): List<Mover> = parts.mapNotNull { g ->
+        val made = g.pieces.map { p -> part(p.name, p.mesh, coats[p.name] ?: if (p.rgb == p.finish.rgb) of(p.finish) else own(p.finish, p.rgb), tileOf(p.finish)) }
         val one = made.singleOrNull() ?: Entity().named("group_${g.pieces[0].name}").also { e -> made.forEach { e.addChild(it) } }
         into.addChild(one)
         g.pose?.let { Mover(one, it) }
@@ -213,6 +213,10 @@ class Workshop {
         const val TILE = 0.12f
 
         fun tileOf(f: Finish) = when { f == Finish.WOOD -> 0.42f; f.name.endsWith("_CUT") -> 0.16f; else -> TILE }
+
+        /** The slow glow of a thing that waits to be taken, 0 to 1. */
+        fun asks(clock: Float) = 0.5f - 0.5f * kotlin.math.cos(clock * 2.6f)
+        fun glowing(rgb: Int, k: Float) = colour(rgb).let { Color4(it.red * k, it.green * k, it.blue * k, 1f) }
 
         /** A screen colour in the renderer's linear light. */
         fun colour(rgb: Int, alpha: Float = 1f): Color4 {

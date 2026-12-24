@@ -66,7 +66,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
 
     /** What a part wears: plain, and when a step names it, shining or as glass. */
     private inner class Coats(p: ScenePart) {
-        val named = scene.steps.any { p.id in it.look }
+        val named = p.id == scene.drive.part || scene.steps.any { p.id in it.look }
         val plain = if (named) own(p.finish.finish, paint(p)) else common(p)
         val glass = if (scene.steps.any { p.id in it.glass }) own(Finish.GLASS, p.rgb) else null
         val light = Workshop.colour(p.rgb)
@@ -177,7 +177,9 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         val pulse = if (t < 2.4f) 0.5f - 0.5f * kotlin.math.cos(t / 2.4f * 4 * PI.toFloat()) else 0f
         val s = scene.steps[player.step]
         for ((id, c) in coats) if (c.named) {
-            val k = if (id in s.look) 0.10f + 0.55f * pulse else 0f
+            // what the hand can take asks for it until he has
+            val ask = if (staged && player.fresh && id == scene.drive.part) 0.55f * Workshop.asks(clock) else 0f
+            val k = max(ask, if (id in s.look) 0.10f + 0.55f * pulse else 0f)
             c.plain.setEmissiveColor(Color4(c.light.red * k, c.light.green * k, c.light.blue * k, 1f))
         }
         asked?.let { p -> coats.getValue(p.id).let { c -> if (c.named) { val k = 0.35f * exp(-(TALK - stays)); c.plain.setEmissiveColor(Color4(c.light.red * k, c.light.green * k, c.light.blue * k, 1f)) } } }
@@ -219,7 +221,9 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         }
 
     override val dusk get() = if (scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f
-    override fun rest() { player.reset(); asked = null; dressed = -1; drawn = Float.NaN; tick(0f) }
+    private var staged = false
+    override fun taken() { staged = true }
+    override fun rest() { staged = false; player.reset(); asked = null; dressed = -1; drawn = Float.NaN; tick(0f) }
 
     companion object {
         /** Its wooden stand, in metres. */

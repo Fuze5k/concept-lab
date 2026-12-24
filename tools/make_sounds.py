@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The lock's sounds, made from damped sine partials only: no noise, so nothing can hiss. Never plays anything.
-Usage: tools/make_lock_sounds.py OUT_DIR"""
+"""The sounds of all machines, made from damped sine partials only: no noise, so nothing can hiss. Never plays anything.
+Usage: tools/make_sounds.py OUT_DIR"""
 import math
 import struct
 import sys
@@ -103,11 +103,54 @@ def fire():
     return push
 
 
+def start():
+    """The first fire throws the wheel round: a push, and a tone that rises with the speed."""
+    n = int(1.5 * RATE)
+    rise, phase = [], 0.0
+    for i in range(n):
+        t = i / RATE
+        phase += 2 * math.pi * (73.42 + 73.42 * (1 - math.exp(-t / 0.35))) / RATE
+        rise.append(min(1.0, t / 0.08) * math.exp(-t / 0.55) * (math.sin(phase) + 0.4 * math.sin(2 * phase) + 0.15 * math.sin(3 * phase)))
+    return mix(1.6, (0.0, 1.0, fire()), (0.05, 0.55, rise))
+
+
 def stop():
     return struck(0.30, [(392, 0.7, 0.09), (784, 0.25, 0.05), (196, 0.5, 0.10)], 0.003)
 
 
+def click():
+    """The ratchet under the winding key."""
+    return struck(0.10, [(760, 0.8, 0.012), (1530, 0.35, 0.008), (330, 0.45, 0.018)], 0.0010)
+
+
+def beat(k):
+    """One tick: a stone catches a tooth. Small, round, with a little body, the second lower than the first."""
+    return struck(0.20, [(1240 * k, 0.55, 0.016), (820 * k, 0.60, 0.024), (410 * k, 0.55, 0.040), (205 * k, 0.30, 0.050)], 0.0012)
+
+
+def wake():
+    """The force runs through the wheels: a low tone that swells under the chimes."""
+    n = int(2.6 * RATE)
+    return [math.sin(math.pi * min(1.0, i / n)) ** 1.5 * (math.sin(2 * math.pi * 146.83 * i / RATE) + 0.5 * math.sin(2 * math.pi * 220 * i / RATE) + 0.25 * math.sin(2 * math.pi * 73.42 * i / RATE)) for i in range(n)]
+
+
+def alive():
+    """The heart starts: a warm chord."""
+    return mix(2.6, *[(at, g, struck(2.3, [(f, 1.0, 0.80), (f * 2.0, 0.18, 0.40), (f * 0.5, 0.25, 0.55)], 0.020)) for at, g, f in [(0.0, 1.0, 293.66), (0.03, 0.8, 369.99), (0.06, 0.8, 440.0), (0.10, 0.6, 587.33)]])
+
+
+def hush():
+    """A finger on the balance: everything holds its breath."""
+    return struck(0.9, [(196, 1.0, 0.26), (293.66, 0.45, 0.20), (98, 0.6, 0.30)], 0.020)
+
+
 out = sys.argv[1]
+save(f"{out}/click.wav", click(), 0.16)
+save(f"{out}/tick.wav", beat(1.0), 0.24)
+save(f"{out}/tock.wav", beat(0.84), 0.22)
+save(f"{out}/wake.wav", wake(), 0.20)
+save(f"{out}/alive.wav", alive(), 0.32)
+save(f"{out}/hush.wav", hush(), 0.26)
 for i in range(5):
     save(f"{out}/pin{i}.wav", pin(i), 0.32)
     save(f"{out}/chime{i}.wav", chime(i), 0.30)
@@ -119,3 +162,4 @@ save(f"{out}/valve.wav", valve(), 0.12)
 save(f"{out}/spark.wav", spark(), 0.08)
 save(f"{out}/fire.wav", fire(), 0.42)
 save(f"{out}/stop.wav", stop(), 0.20)
+save(f"{out}/start.wav", start(), 0.46)

@@ -6,7 +6,7 @@ import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.sign
 
-enum class EngineSound { VALVE, SPARK, FIRE, STOP }
+enum class EngineSound { VALVE, SPARK, FIRE, STOP, START }
 
 /** The engine as the player handles it: it runs by itself, it follows his hand on the wheel, or it goes to a stroke and stops there. */
 class EngineMachine {
@@ -26,14 +26,28 @@ class EngineMachine {
     /** Nobody has turned the wheel by hand yet. */
     var fresh = true; private set
 
+    /** Has it ever run in front of him? Cold, it waits for a hand that turns it past the spark. */
+    var started = true; private set
+
+    /** Seconds since the first fire. */
+    var since = 99f; private set
+
     val stroke get() = Engine.strokeOf(angle)
     val standing get() = mode == Mode.COASTING && abs(speed) < 0.5f
 
     fun drainSounds(): List<EngineSound> = sounds.toList().also { sounds.clear() }
 
-    fun reset() { mode = Mode.RUNNING; angle = 0f; speed = 0f; fresh = true; sounds.clear() }
+    fun reset() { mode = Mode.RUNNING; angle = 0f; speed = 0f; fresh = true; started = true; since = 99f; sounds.clear() }
 
-    fun runOrStop() { mode = if (mode == Mode.RUNNING) Mode.COASTING else Mode.RUNNING }
+    /** Stands still at the beginning of the intake. */
+    fun cold() { reset(); mode = Mode.COASTING; angle = 24f; started = false }
+
+    private fun start() { started = true; since = 0f; mode = Mode.RUNNING; speed = handSpeed.coerceIn(KICK, 540f); sounds.add(EngineSound.START) }
+
+    /** Only touched: a push that is just enough. */
+    fun push() { mode = Mode.COASTING; speed = 440f; handSpeed = speed }
+
+    fun runOrStop() { started = true; mode = if (mode == Mode.RUNNING) Mode.COASTING else Mode.RUNNING }
 
     /** Goes forward to the middle of a stroke and stops. */
     fun goTo(s: Stroke) {
@@ -41,6 +55,7 @@ class EngineMachine {
         goal = angle + (at - angle).mod(720f)
         if (goal - angle < 1f) return
         mode = Mode.GOING
+        started = true
     }
 
     /** The hand takes the wheel at (x, y) from its axis, seen by the player. */
@@ -62,6 +77,7 @@ class EngineMachine {
     fun advance(dt: Float) {
         if (dt <= 0f) return
         val before = angle
+        since += dt
         when (mode) {
             Mode.RUNNING -> { speed += (RUN - speed) * (1f - exp(-dt * 2.5f)); angle += speed * dt }
             Mode.HAND -> {
@@ -75,6 +91,7 @@ class EngineMachine {
                 if (left <= speed * dt) { angle = goal; speed = 0f; mode = Mode.COASTING; sounds.add(EngineSound.STOP) } else angle += speed * dt
             }
         }
+        if (!started && (mode == Mode.HAND || speed > 40f) && passed(before, angle, Engine.SPARK)) start()
         for ((at, s) in EVENTS) if (passed(before, angle, at)) sounds.add(s)
     }
 
@@ -83,6 +100,8 @@ class EngineMachine {
 
     companion object {
         const val RUN = 78f
+        /** How fast the first fire throws it round. */
+        const val KICK = 420f
         /** Where each stroke shows best. */
         val MIDDLE = floatArrayOf(105f, 312f, 412f, 612f)
         private val EVENTS = listOf(232f to EngineSound.VALVE, 12f to EngineSound.VALVE, Engine.SPARK to EngineSound.SPARK, 362f to EngineSound.FIRE)

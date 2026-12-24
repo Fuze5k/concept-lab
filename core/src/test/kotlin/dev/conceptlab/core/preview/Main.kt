@@ -27,6 +27,7 @@ fun main(args: Array<String>) {
     when (args[1]) {
         "lock" -> lock(dir)
         "engine" -> engine(dir)
+        "watch" -> watch(dir)
         // the exact text the app sends: prompt FORMAT.md example.json "topic"
         "prompt" -> File(dir, "prompt.txt").writeText(dev.conceptlab.core.scene.ScenePrompt.system(File(args[2]).readText(), File(args[3]).readText()) + "\n\n=== USER ===\n" + dev.conceptlab.core.scene.ScenePrompt.ask(args[4]))
         "check" -> args.drop(2).forEach { f -> check(File(f)) }
@@ -128,4 +129,24 @@ private fun scene(dir: File, name: String, m: SceneModel) {
         draw(u, i, "step${i + 1}", Canvas(760, 760, V3(0.04f, 0.30f, 0.90f), V3(0f, 0.19f, 0f), 34f))
     }
     draw(0.5f, 0, "side", Canvas(760, 760, V3(0.62f, 0.38f, 0.66f), V3(0f, 0.18f, 0f), 34f))
+}
+
+private fun watch(dir: File) {
+    val kit = dev.conceptlab.core.watch.WatchShapes.Kit()
+    println("${kit.parts.values.flatten().sumOf { it.mesh.triangles }} triangles, springs ${kit.coils[0].triangles} and ${kit.hairs[0].triangles}")
+    fun draw(name: String, wound: Float, seconds: Float, cv: Canvas) {
+        val m = dev.conceptlab.core.watch.WatchMachine()
+        if (wound > 0f) { val c = dev.conceptlab.core.watch.Watch.BARREL; m.grabKey(c.a + 0.05f, c.b); for (i in 1..(wound * 60).toInt()) (i / 60f * 2 * Math.PI.toFloat()).let { a -> m.pull(c.a + 0.05f * kotlin.math.cos(a), c.b - 0.05f * kotlin.math.sin(a)); m.advance(0.01f) }; m.letGo() }
+        for (i in 0 until (seconds * 60).toInt()) m.advance(1 / 60f)
+        for ((a, pieces) in kit.parts) dev.conceptlab.core.watch.WatchShapes.place(a, m).let { at -> pieces.forEach { cv.draw(it.mesh, it.rgb, at) } }
+        val b = dev.conceptlab.core.watch.Watch.BARREL; val w = dev.conceptlab.core.watch.Watch.BALANCE
+        cv.draw(kit.coils[dev.conceptlab.core.watch.WatchShapes.coil(m.wound)], 0x2A4A8C, Pose(V3(b.a, b.b, 0f)))
+        cv.draw(kit.hairs[dev.conceptlab.core.watch.WatchShapes.hair(m.balance)], 0x2A4A8C, Pose(V3(w.a, w.b, 0f)))
+        cv.save(File(dir, "$name.png"))
+        println("$name ${m.phase} wound ${m.wound} balance ${m.balance} fork ${m.fork}")
+    }
+    fun all() = Canvas(1200, 900, V3(0.03f, 0.24f, 0.72f), V3(0f, 0.145f, 0f), 34f)
+    draw("0-slack", 0f, 0f, all()); draw("1-wound", 2.6f, 6.3f, all())
+    draw("2-heart", 1.2f, 6.02f, Canvas(1200, 900, V3(0.07f, 0.20f, 0.32f), V3(0.07f, 0.192f, 0f), 30f))
+    draw("3-side", 1.5f, 6.4f, Canvas(1200, 900, V3(0.45f, 0.30f, 0.50f), V3(0f, 0.145f, 0f), 34f))
 }

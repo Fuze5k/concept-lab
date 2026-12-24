@@ -217,7 +217,7 @@ object EngineShapes {
         wheel.add(rod(0.030f, -0.150f, -0.124f, 40))
         add(Moving(Piece("flywheel", wheel, Finish.IRON), pose))
         val rim = plateZ(Shapes.circle(0f, 0f, WHEEL_R, 128), -0.153f, -0.123f, 0.0022f, listOf(Shapes.circle(0f, 0f, WHEEL_R - 0.018f, 96)))
-        add(Moving(Piece("rim", rim, Finish.BRASS), pose))
+        add(Moving(Piece("rim", rim, Finish.GOLD), pose))
         // a white mark on the rim shows that the wheel turns
         val knob = round(listOf(P2(0.0045f, 0f), P2(0.0045f, 0.006f), P2(0.0078f, 0.010f), P2(0.0088f, 0.018f), P2(0.0070f, 0.027f), P2(0f, 0.029f)), 0f, 24)
         val knobs = Mesh()

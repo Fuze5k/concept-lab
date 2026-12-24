@@ -53,3 +53,8 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
 - The live request now streams, asks for `claude-sonnet-5-6` with high effort and allows 48,000 tokens: the bundled scenes took 18,000 to
   30,000, the old limit of 8,000 would have cut them off. This request was tested against a local stand-in server, not the paid service.
 - The panel version with its six explainers left this branch; it stays in the history and on `main`.
+
+## 2026-12-25 - three machines that wait for a hand
+- The watch: the agent designed an escapement whose wheel is not animated. Each step the program moves the fork with the balance's pin and lets the
+  pushed wheel turn until a tooth meets a stone, with the same outlines that are drawn. First run of the test: 12.07 and 11.93 degrees per swing.
+- After winding the watch, the agent compared the machines and found the engine had no such moment. Now it stands cold until it is cranked past the spark.
