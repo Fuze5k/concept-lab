@@ -2,7 +2,7 @@
 """Puts the demo video together from clips made by make-clip.py: real emulator footage, captions, and a few plain cards.
 Usage: tools/make-video.py STORY.json OUT.mp4   (needs Pillow; never plays anything)
 STORY is a list of pieces: {"clip": FILE, "from": s, "to": s, "say": [[from, to, text], ...]} or {"card": [title, line, ...], "seconds": s, "picture": FILE, "sound": FILE}; a sound goes on from card to card.
-"pace": 0.5 plays a clip at half its speed.
+"pace": 0.5 plays a clip at half its speed. "under": FILE plays that sound quietly beneath the piece; pieces in a row share one run of it, stretched to fit.
 Times in "say" count from the beginning of the piece. Paths are relative to the story."""
 import json
 import subprocess
@@ -79,7 +79,7 @@ def run(*a):
 
 
 CODE = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
-parts, total, heard = [], 0.0, 0.0
+parts, total, heard, under = [], 0.0, 0.0, []
 for n, piece in enumerate(json.loads(story_file.read_text())):
     mp4 = tmp / f"{n:02}.mp4"
     if "card" in piece:
@@ -105,10 +105,21 @@ for n, piece in enumerate(json.loads(story_file.read_text())):
         run("-ss", a, "-t", s * pace, "-i", base / piece["clip"], *inputs, "-filter_complex", ";".join(chain) + f";[0:a]atempo={pace},afade=t=in:d=0.15,afade=t=out:st={s - 0.3}:d=0.3[a]",
             "-map", "[v]", "-map", "[a]", "-t", s, *CODE, mp4)
     print(f"{int(total // 60)}:{total % 60:04.1f}  {piece.get('clip') or piece['card'][0]}  ({s:.1f} s)")
+    if "under" in piece:
+        under = [piece["under"], under[1] if under else total, total + s]
     total += s
     parts.append(mp4)
 (tmp / "list.txt").write_text("".join(f"file '{p}'\n" for p in parts))
-run("-f", "concat", "-safe", 0, "-i", tmp / "list.txt", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out)
+LOUDER = "volume=5.5dB,alimiter=limit=0.8:level=false"  # without this the film is much quieter than others on YouTube
+if under:
+    file, t0, t1 = under
+    lasts = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(base / file)]))
+    s = t1 - t0
+    sound = ["-i", base / file, "-filter_complex", f"[1:a]atempo={max(0.5, min(1, lasts / s)):.4f},atrim=0:{s},afade=t=in:d=1.2,afade=t=out:st={s - 2.5}:d=2.5,volume=-5dB,"
+             f"aresample=48000,aformat=channel_layouts=stereo,adelay={int(t0 * 1000)}:all=1[u];[0:a][u]amix=inputs=2:duration=first:normalize=0,{LOUDER}[a]", "-map", "0:v", "-map", "[a]"]
+else:
+    sound = ["-af", LOUDER]
+run("-f", "concat", "-safe", 0, "-i", tmp / "list.txt", *sound, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", out)
 print(f"{out}: {total:.1f} s")
 if total >= 178:
     raise SystemExit("too long: the rules allow less than three minutes")
