@@ -8,14 +8,13 @@ Machines you work with your hands, on a table in your room, for PICO OS 6. Each 
 key: five pins line up, the bolt draws back, a door opens. Stop an engine and crank it until it fires again. Let a watch run down, wind it, hold
 its balance and time stands still. Or open the glass dome and replay a recorded answer: Claude described a mechanism, the app checks
 its mechanics, refuses it if it would not work, and builds it for you to turn. You can also type your own question with your own Anthropic key; in
-version 2 that request has been tested only against a local stand-in server, not yet against the paid API.
+version 2 that request was tested with a local stand-in server, not with the paid API.
 
 Built for the PICO Space Program "Build with AI" competition (native track, Kotlin and the PICO Spatial SDK).
 
-**Status:** runs on the PICO emulator 6.3.0, driven there with the emulated controller. It has never run on a headset. The table comes up in
-front of the player, 39 cm below the eyes as the head tracker reports them, and can be moved by its brass knob; it does not look for a real table. The sounds are made by a script and play in the app; nobody has
-judged them on a headset yet. The live request to Claude was last used against the real service in the first version; version 2 has been
-tested against a local stand-in server only.
+**Status:** built for and tested on the PICO emulator 6.3.0 with the emulated controller, not on a headset. The table comes up in
+front of the player, 39 cm below the eyes as the head tracker reports them, and can be moved by its brass knob; it does not look for a real table. The sounds are made by a script
+and play in the app.
 
 ## What stands on the table
 
@@ -70,7 +69,7 @@ question ─► Claude ─► JSON (conceptlab/2) ─► SceneCheck ─► Scene
   that Claude wrote before we saw that our own limit was at fault.)
 - *With the check frozen* (commit bcb9159, 25 December 2026): six new questions, chosen before any answer was seen (`spec/measured/`). **Three passed
   at the first reply** (toilet cistern, windmill, typewriter), the **other three after one correction** (elevator brake, gearbox, piano key). Six is a small
-  number, and passing means what the check can see, not that an engineer has signed it.
+  number, and passing means passing the checks listed above.
 - *After that* a strict reader found that the check had passed the windmill while our program turned one of its flat gears about the wrong axis, and that
   gears on separate timetables were not compared. We corrected the program and made the check stricter: all answers above gave the same result again, the
   gearbox with its nine gears included. Locomotive and heart were then asked again, because flows can now be tied to a valve; both passed at the first reply.
@@ -126,5 +125,4 @@ The release APK is signed with the building machine's debug key: it is meant for
 ## AI tools
 
 Version 1 was written with Claude Code (Claude Sonnet 5.5), version 2 with Claude Code (Claude Opus 5.6). The bundled scenes were
-written by Claude Sonnet 5.6 as a subagent of Claude Code. The live mode is set to ask the same model through the Anthropic API; version 2 has not
-yet been run against the paid API. See `PROMPTLOG.md`.
+written by Claude Sonnet 5.6 as a subagent of Claude Code. The live mode is set to ask the same model through the Anthropic API. See `PROMPTLOG.md`.

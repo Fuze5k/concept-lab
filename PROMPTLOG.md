@@ -76,7 +76,7 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
 - A strict judge (Claude Opus, its own reading of the code and the texts) gave 62 of 100 and found real faults: steam and blood flowed on in a machine that
   stood still, the light reached valves before pistons and never reached a wheel that a rod turns, a mistyped API key could have ended up in the log, a
   request could not be stopped, and several sentences in our texts said more than the code does. All of these were corrected, with tests where a test can see it.
-- The owner of the project tried another app of ours and disliked that it explained part by part and showed the whole only at the end. So every machine now
+- The author asked for a different order: the whole machine first, the parts after. So every machine now
   runs whole first: the lock opens once by itself, the engine arrives running, the watch beats until its spring is empty, Claude's machines have a first
   card for the whole. The cold start of the engine and the winding of the watch come after that, by the player's own hand.
 - The watch had been kept going by a formula. Now each tooth gives the balance a push, friction takes it away, and an empty spring lets it stop.
