@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The shared PICO emulator, used politely. Usage: tools/emulator.sh start|stop|serial|free|front
 #   start  a throwaway (read-only) boot without sound: nothing done there is kept, the everyday device stays as it is
-#   free   succeeds only when nobody plays: Twofold is not running there
+#   free   succeeds only when the app named in BUSY_APP is not running there
 #   stop   only a boot that this script started, and only when it is free
 set -euo pipefail
 export PICO_HOME="${PICO_HOME:-$HOME/Library/PICO/sdk}" PATH="$PATH:$HOME/Library/Android/sdk/platform-tools"
@@ -16,7 +16,8 @@ serial() {
 muted() { adb -s "$1" shell dumpsys audio | awk '/- STREAM_MUSIC:/{f=1} f && /Muted:/{print $2; exit}' | tr -d '\r'; }
 free() {
   local s; s="$(serial)" || return 0
-  if [ -n "$(adb -s "$s" shell pidof com.twofold.app 2>/dev/null | tr -d '\r')" ]; then echo "Twofold is running on the emulator: hands off" >&2; return 1; fi
+  [ -n "${BUSY_APP:-}" ] || return 0
+  if [ -n "$(adb -s "$s" shell pidof "$BUSY_APP" 2>/dev/null | tr -d '\r')" ]; then echo "$BUSY_APP is running on the emulator: hands off" >&2; return 1; fi
 }
 case "${1:-}" in
   start)

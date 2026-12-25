@@ -1,9 +1,14 @@
 # Concept Lab
 
+![The table with six machines and the glass dome](docs/table.jpg)
+
+[Video, under 3 minutes](https://youtu.be/IgtBHTicJbQ) | [APK for the PICO emulator](https://github.com/Fuze5k/concept-lab/releases/tag/v2.0) | [Prompt log](PROMPTLOG.md) | [Scene format](spec/FORMAT.md)
+
 Machines you work with your hands, on a table in your room, for PICO OS 6. Each one first runs as a whole, then it is yours. Turn the gold
 key: five pins line up, the bolt draws back, a door opens. Stop an engine and crank it until it fires again. Let a watch run down, wind it, hold
-its balance and time stands still. Or ask how something works: Claude describes a mechanism, the app checks its mechanics, and it stands on the
-table for you to turn.
+its balance and time stands still. Or open the glass dome and replay a recorded answer: Claude described a mechanism, the app checks
+its mechanics, refuses it if it would not work, and builds it for you to turn. You can also type your own question with your own Anthropic key; in
+version 2 that request has been tested only against a local stand-in server, not yet against the paid API.
 
 Built for the PICO Space Program "Build with AI" competition (native track, Kotlin and the PICO Spatial SDK).
 
@@ -32,6 +37,8 @@ recorded first replies of Claude Sonnet 5.6, unedited; their label and first car
 answer is refused and shown with the faulty part in red, then Claude's second answer takes its place. A replay runs the recorded text through the same check and
 the same workshop as a live answer, only the waiting is shorter. A machine built for your own question says "Built live"; the last two
 of those stay on the table for the next visit.
+
+![A refused answer: the faulty fork in red until the correction comes](docs/refused-gearbox.jpg)
 
 ## How a question becomes a machine
 
@@ -87,7 +94,8 @@ All of these came from Claude Sonnet 5.6 as a subagent of Claude Code that saw o
 - `app/` is the PICO app: `room/` (table, light, sound, gestures, cards), `lock/`, `engine/`, `watch/`, `ask/`.
 - `tools/preview.sh OUT lock|engine|watch|scene FILE.json` draws any of it offline, without the emulator; `check FILE.json` prints the faults.
 - `tools/build.sh test` builds the APK and runs the tests (45: the engine through all 720 degrees, forty swings of the escapement with no tooth
-  inside a stone, every legal gear, every recorded reply, broken replies, the API stream).
+  inside a stone, every legal gear, every recorded reply in `spec/replies` and `concepts`, broken replies, the API stream against a local stand-in server). The answers in
+  `spec/measured` can be checked with `tools/preview.sh OUT check spec/measured/*.json`.
 - `tools/release.sh` builds the release APK and proves that the debug build's remote control is not in it.
 - `tools/hand.py` points, clicks and drags with the emulator's controller; `tools/make_sounds.py` and `tools/make_studio.py` make the
   sounds and the light map from nothing, `tools/make_icon.py` the icon.
@@ -104,6 +112,9 @@ and without a network.
 
 You need the PICO Spatial SDK toolchain (`@picoxr/pico-cli`, emulator 6.x), Android SDK platform 35 and JDK 17 or newer.
 
+Set ANDROID_HOME to your Android SDK, or write `sdk.dir=...` into `app/local.properties`. The filming scripts need `pico-cli` on the PATH, or its path in
+PICO_CLI.
+
 ```bash
 cd app && ./gradlew :app:assembleRelease      # app/app/build/outputs/apk/release/app-release.apk
 adb install -r app/build/outputs/apk/release/app-release.apk
@@ -114,5 +125,6 @@ The release APK is signed with the building machine's debug key: it is meant for
 
 ## AI tools
 
-Version 1 was written with Claude Code (Claude Sonnet 5.5), version 2 with Claude Code (Claude Opus 5.6). The bundled scenes and the live mode
-use Claude Sonnet 5.6. See `PROMPTLOG.md`.
+Version 1 was written with Claude Code (Claude Sonnet 5.5), version 2 with Claude Code (Claude Opus 5.6). The bundled scenes were
+written by Claude Sonnet 5.6 as a subagent of Claude Code. The live mode is set to ask the same model through the Anthropic API; version 2 has not
+yet been run against the paid API. See `PROMPTLOG.md`.

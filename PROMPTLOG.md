@@ -41,7 +41,7 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
 - New scene format `conceptlab/2` (spec/FORMAT.md): turned parts, sawn-open shells, plates, gears, chains, tubes, springs, and motion that
   one part passes on to another. The checker works out the mechanics and refuses gears that do not mesh, rods that would stretch and parts
   that hang in the air; its messages go back to the model.
-- The two bundled scenes, `concepts/zipper.json` and `concepts/bicycle.json`, were written by `claude-sonnet-5-6`, running as a subagent of
+- The first two scenes, a zipper and a bicycle (now `spec/replies/zipper-first.json` and `spec/replies/bicycle.json`), were written by `claude-sonnet-5-6`, running as a subagent of
   Claude Code (reasoning effort high) on a subscription, not through the paid API that the app itself calls. Each agent could only read the
   request and write its answer; the exact requests are in `spec/requests/`. Both files are the first replies, unedited.
 - Honest detail: the checker first refused both replies, one fault each. Both faults were in our own shape code (a chain wheel with a
@@ -52,7 +52,7 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
   are now made and handed over beside the main thread.
 - The live request now streams, asks for `claude-sonnet-5-6` with high effort and allows 48,000 tokens: the bundled scenes took 18,000 to
   30,000, the old limit of 8,000 would have cut them off. This request was tested against a local stand-in server, not the paid service.
-- The panel version with its six explainers left this branch; it stays in the history and on `main`.
+- The panel version with its six explainers left version 2; it stays in the history and in release v0.1.0.
 
 ## 2026-12-25 - three machines that wait for a hand
 - The watch: the agent designed an escapement whose wheel is not animated. Each step the program moves the fork with the balance's pin and lets the

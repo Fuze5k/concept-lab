@@ -21,7 +21,7 @@ play() {
   # a pointer that has rested only wakes up at its first click, so click until the app has heard it
   click() { local n; n=$(count "$2"); for _ in 1 2 3 4; do python3 "$hand" tap "$1" >/dev/null; for _ in $(seq 1 30); do [ "$(count "$2")" -gt "$n" ] && return; sleep 0.15; done; done; echo "not heard: $1"; exit 1; }
   # the card's buttons go by their names: where they stand depends on the text above them
-  press() { local n; n=$(count "$2"); for _ in 1 2 3; do "$here/../.tools/node_modules/.bin/pico-cli" interact act --package com.conceptlab.app --device "$ANDROID_SERIAL" --action click --text "$1" --format json >/dev/null 2>&1; heard "$2" "$n" 40 && return; done; echo "not pressed: $1"; }
+  press() { local n; n=$(count "$2"); for _ in 1 2 3; do "${PICO_CLI:-pico-cli}" interact act --package com.conceptlab.app --device "$ANDROID_SERIAL" --action click --text "$1" --format json >/dev/null 2>&1; heard "$2" "$n" 40 && return; done; echo "not pressed: $1"; }
   # the hand slows down with the scene; the emulator takes no drag of more than ten seconds
   # and is tried again when the app has not felt it
   drag() { local n; n=$(count "drag from"); for _ in 1 2 3; do python3 "$hand" "$@" >/dev/null; heard "drag from" "$n" 40 && return; done; echo "not felt: $*"; exit 1; }
