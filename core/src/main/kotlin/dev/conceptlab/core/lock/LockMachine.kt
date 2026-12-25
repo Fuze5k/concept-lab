@@ -58,8 +58,14 @@ class LockMachine {
     private var letGo = 0f
     private val sounds = ArrayList<LockSound>()
 
+    /** It shows the whole of itself once: the gold key goes in, turns, opens the door, shuts it and goes back. No light yet: that is for his own try. */
+    var showing = false; private set
+
+    fun show() { reset(); showing = true; key = KeyId.GOLD; enter(Phase.FLYING_IN); time = -0.5f; sounds.add(LockSound.Lift) }
+
     /** As if nobody had touched it. */
     fun reset() {
+        showing = false; early = null
         key = null; next = null; away = 1f; turn = 0f; door = 0f; startTurn = 0f
         foot.fill(Lock.PIN_REST); dropping.fill(false); sounds.clear()
         enter(Phase.WAITING)
@@ -75,6 +81,11 @@ class LockMachine {
     fun driverFoot(i: Int) = if (abs(turn) > 5f) Lock.EDGE else splitHeight(i)
 
     fun tap(k: KeyId?) {
+        // he does not want to watch: from here on it is his
+        if (showing && k != null) {
+            if (k == key && phase in listOf(Phase.FLYING_IN, Phase.SLIDING_IN)) showing = false else next = k
+            return
+        }
         when (phase) {
             Phase.WAITING -> if (k != null) { key = k; enter(Phase.FLYING_IN); sounds.add(LockSound.Lift) }
             Phase.STUCK -> { next = k.takeIf { it != key }; enter(Phase.SLIDING_OUT) }
@@ -86,10 +97,15 @@ class LockMachine {
 
     /** The player holds the key and turns it to [degrees], counted from where he took it. */
     fun turnByHand(degrees: Float) {
-        if (phase == Phase.READY || phase == Phase.STUCK) hand = degrees
+        // taken while the light still runs, it waits in his hand
+        if (phase == Phase.LINING_UP) early = degrees
+        if (phase == Phase.READY || phase == Phase.STUCK) hand = degrees - (early ?: 0f)
     }
 
+    private var early: Float? = null
+
     fun letGo() {
+        early = null
         val h = hand ?: return
         hand = null
         if (phase != Phase.READY) { turn = 0f; return }
@@ -105,7 +121,8 @@ class LockMachine {
 
     fun drainSounds(): List<LockSound> = sounds.toList().also { sounds.clear() }
 
-    fun advance(dt: Float) {
+    fun advance(seconds: Float) {
+        val dt = if (showing) seconds * SHOW_PACE else seconds
         val before = time
         time += dt
         when (phase) {
@@ -113,7 +130,7 @@ class LockMachine {
             Phase.FLYING_IN -> { away = 1f - ease(time / FLY); if (time >= FLY) enter(Phase.SLIDING_IN) }
             Phase.SLIDING_IN -> {
                 moveKey(OUT * (1f - ease(time / SLIDE)))
-                if (time >= SLIDE + 0.35f) enter(if (key == KeyId.GOLD) Phase.LINING_UP else Phase.REFUSED)
+                if (time >= SLIDE + 0.35f) if (showing) turnByItself() else enter(if (key == KeyId.GOLD) Phase.LINING_UP else Phase.REFUSED)
             }
             Phase.REFUSED -> {
                 // two honest tries, each stopped by the pins after four degrees
@@ -143,23 +160,23 @@ class LockMachine {
                     if (turn >= OPEN_TURN) { hand = null; turnByItself() }
                 } else {
                     turn = letGo * (1f - ease(time / 0.35f))
-                    if (time > WAIT_FOR_HAND || next != null) turnByItself()
+                    if ((time > WAIT_FOR_HAND && early == null) || next != null) turnByItself()
                 }
             }
             Phase.TURNING -> {
                 val length = TURN * (1f - 0.7f * startTurn / OPEN_TURN)
                 turn = startTurn + (OPEN_TURN - startTurn) * settle(time / length)
-                lineLight = max(0.35f, 1f - time / length * 0.65f)
+                lineLight = if (showing) 0f else max(0.35f, 1f - time / length * 0.65f)
                 if (time >= length) { turn = OPEN_TURN; enter(Phase.OPEN); sounds.add(LockSound.Door) }
             }
-            Phase.OPEN -> { door = settle(time / DOOR); if (next != null && time > DOOR) shut() }
+            Phase.OPEN -> { door = settle(time / DOOR); if ((next != null && time > DOOR) || (showing && time > DOOR + 1.6f)) shut() }
             Phase.TURNING_BACK -> {
                 // the door has to be shut before the bolt can rise into its eye
                 door = min(door, 1f - ease(time / SHUT))
                 val t = time - SHUT
                 crossed(before, SHUT) { sounds.add(LockSound.Turn) }
                 turn = OPEN_TURN * (1f - ease(t / 0.8f))
-                lineLight = 0.35f * (1f - (t / 0.8f).coerceIn(0f, 1f))
+                lineLight = if (showing || line == 0f) 0f else 0.35f * (1f - (t / 0.8f).coerceIn(0f, 1f))
                 if (t >= 0.85f) { turn = 0f; line = 0f; door = 0f; enter(Phase.SLIDING_OUT) }
             }
             Phase.SLIDING_OUT -> {
@@ -172,6 +189,7 @@ class LockMachine {
                 if (time >= FLY) {
                     away = 1f
                     key = null
+                    showing = false
                     enter(Phase.WAITING)
                     next?.let { n -> next = null; tap(n) }
                 }
@@ -216,7 +234,10 @@ class LockMachine {
         const val SHUT = 0.7f
 
         /** After this many seconds the key turns by itself, for a player who only watches. */
-        const val WAIT_FOR_HAND = 2.6f
+        const val WAIT_FOR_HAND = 20f
+
+        /** The first showing goes a little faster. */
+        const val SHOW_PACE = 1.35f
 
         fun ease(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 

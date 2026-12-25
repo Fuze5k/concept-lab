@@ -219,29 +219,44 @@ class SceneModel(val scene: Scene) {
     // ---- what drives what ----
 
     /**
-     * The way of the force: for every moving part the step at which it takes over, 0 for the part in the player's hand. Gears, chains, rods
-     * and what stands on them follow their drivers; parts that move by the drive alone come in the order in which they begin to move.
+     * The way of the force: for every moving part the wave in which it takes over, 0 for the part in the player's hand. Gears, chains and rods
+     * pass it on, and what stands on them moves with them. Parts that only follow a timetable say nothing about who moves them: they come
+     * after all the others, in the order in which they begin to move.
      */
     val force: Map<String, Int> by lazy {
-        val at = linkedMapOf(scene.drive.part to 0)
-        // begins(u): when a motion of its own first leaves its rest
-        val own = scene.parts.mapNotNull { p -> (p.move as? Motion.Keys)?.let { m ->
-            val k = m.keys
-            p.id to (k.zipWithNext().firstOrNull { (a, b) -> a.move != b.move || a.turn != b.turn }?.first?.u ?: return@mapNotNull null) } ?: if (p.move is Motion.Swings) p.id to 0f else null }
-        val order = own.map { it.second }.distinct().sorted()
-        for ((id, u) in own) at.putIfAbsent(id, 1 + order.indexOf(u) * 4 / maxOf(1, order.size - 1).coerceAtLeast(4))
-        repeat(scene.parts.size) {
-            for (p in scene.parts) if (p.id !in at) {
+        fun base(id: String): String { var p = byId.getValue(id); while (p.move == null && p.on != null) p = byId.getValue(p.on); return p.id }
+        val at = linkedMapOf(scene.drive.part to 0, base(scene.drive.part) to 0)
+        val rods = scene.parts.filter { it.move is Motion.Rod }.associate { p -> (p.move as Motion.Rod).let { p.id to setOf(base(it.foot.part), base(it.head.part)) } }
+        // the rods that hold on to a part
+        fun held(p: ScenePart) = rods.filterValues { p.id in it }.keys
+        val timed = scene.parts.filter { p -> when (val m = p.move) {
+            is Motion.Swings -> true
+            is Motion.Keys -> m.keys.zipWithNext().any { (a, b) -> a.move != b.move || a.turn != b.turn }
+            // turned by nothing that can be seen
+            is Motion.Turns -> held(p).isEmpty()
+            else -> false
+        } && p.id !in at }.map { it.id }.toMutableSet()
+        fun spread() = repeat(scene.parts.size) {
+            for (p in scene.parts) if (p.id !in at && p.id !in timed) {
                 val from = when (val m = p.move) {
-                    is Motion.Meshed -> listOf(m.with)
-                    is Motion.Chained -> m.by
-                    is Motion.Rod -> listOf(m.foot.part, m.head.part)
-                    is Motion.Pushed -> listOf(m.by.part)
-                    else -> listOfNotNull(p.on) + around(p).take(1)
-                }.mapNotNull { at[it] }.minOrNull()
+                    is Motion.Meshed -> at[m.with]
+                    is Motion.Chained -> m.by.mapNotNull { at[it] }.minOrNull()
+                    is Motion.Rod -> rods.getValue(p.id).mapNotNull { at[it] }.minOrNull()
+                    is Motion.Pushed -> held(p).let { h -> if (h.isEmpty()) at[base(m.by.part)] else h.mapNotNull { at[it] }.minOrNull() }
+                    is Motion.Turns -> held(p).mapNotNull { at[it] }.minOrNull()
+                    else -> (listOfNotNull(p.on) + around(p).take(1).map(::base)).mapNotNull { at[it] }.minOrNull()
+                }
                 // what stands on a part moves with it, at once
                 if (from != null) at[p.id] = if (p.move == null && p.on != null) from else from + 1
             }
+        }
+        spread()
+        if (timed.isNotEmpty()) {
+            val last = at.values.max() + 1
+            val begin = timed.associateWith { id -> (byId.getValue(id).move as? Motion.Keys)?.keys?.zipWithNext()?.first { (a, b) -> a.move != b.move || a.turn != b.turn }?.first?.u ?: 0f }
+            val order = begin.values.distinct().sorted()
+            for ((id, u) in begin) at[id] = last + order.indexOf(u) * 3 / maxOf(3, order.size - 1)
+            timed.clear(); spread()
         }
         at
     }

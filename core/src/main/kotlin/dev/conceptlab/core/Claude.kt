@@ -18,6 +18,9 @@ data class ChatMessage(val role: String, val content: String)
 fun interface ModelClient {
     @Throws(ModelException::class)
     fun complete(system: String, messages: List<ChatMessage>): String
+
+    /** From another thread: ends a call that is under way, and lets no other begin. */
+    fun cancel() = Unit
 }
 
 class ModelException(message: String, val status: Int? = null, cause: Throwable? = null) : Exception(message, cause)
@@ -35,7 +38,13 @@ class AnthropicClient(
 ) : ModelClient {
     init { require(apiKey.isNotBlank()) { "API key is empty" } }
 
+    @Volatile private var cancelled = false
+    @Volatile private var open: HttpURLConnection? = null
+    override fun cancel() { cancelled = true; open?.let { c -> Thread { c.disconnect() }.start() } }
+
     override fun complete(system: String, messages: List<ChatMessage>): String {
+        // the connection would refuse such a key with an error that has the key in it
+        if (apiKey.any { it !in '!'..'~' }) throw ModelException("This is not a whole API key: it has a character that no key has. Copy it again.")
         val body = buildJsonObject {
             put("model", model)
             // thinking counts too: a scene took 18,000 to 30,000 tokens
@@ -46,7 +55,9 @@ class AnthropicClient(
             put("messages", buildJsonArray { messages.forEach { m -> add(buildJsonObject { put("role", m.role); put("content", m.content) }) } })
         }.toString()
         val conn = URI(endpoint).toURL().openConnection() as HttpURLConnection
+        open = conn
         try {
+            if (cancelled) throw ModelException("Stopped.")
             conn.requestMethod = "POST"
             conn.connectTimeout = 15_000
             // between two pieces of the stream; pings arrive while the model thinks
@@ -60,8 +71,10 @@ class AnthropicClient(
             if (status !in 200..299) throw ModelException(describeError(status, conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()), status)
             return conn.inputStream.bufferedReader().useLines { read(it, heard) }
         } catch (e: IOException) {
+            if (cancelled) throw ModelException("Stopped.")
             throw ModelException("Network problem: ${e.javaClass.simpleName}", cause = e)
         } finally {
+            open = null
             conn.disconnect()
         }
     }

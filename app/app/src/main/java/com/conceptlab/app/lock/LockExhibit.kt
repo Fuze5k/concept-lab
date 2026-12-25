@@ -119,7 +119,7 @@ class LockExhibit(private val shop: Workshop, cut: Map<String, Mesh>) : Exhibit 
 
     override fun take(part: Entity?): Boolean {
         val k = keyAt(part)
-        return (machine.phase == Phase.READY || machine.phase == Phase.STUCK) && (k == null || k == machine.key)
+        return machine.phase in listOf(Phase.LINING_UP, Phase.READY, Phase.STUCK) && (k == null || k == machine.key)
     }
 
     /** Down or towards the player opens it: 12 cm are the whole turn. */
@@ -128,18 +128,18 @@ class LockExhibit(private val shop: Workshop, cut: Map<String, Mesh>) : Exhibit 
     override fun letGo() = machine.letGo()
 
     override val words: Words?
-        get() = when (machine.phase) {
+        get() = if (machine.showing) Words("A pin tumbler lock", "The whole of it first: a key goes in and turns, the bolt comes down, the door is free.") else when (machine.phase) {
             Phase.REFUSED, Phase.STUCK -> Words("It will not turn", "This key lifts the pins to the wrong heights. Some of them stick out and hold it fast.")
             Phase.LINING_UP -> null
             Phase.READY -> Words("Now turn it", "Every pin is cut in two, and now all the cuts stand in one line. Nothing holds it any more.", "Drag the head of the key down")
             Phase.TURNING -> Words("It turns", "No pin sticks out any more. Turning it pulls the bolt out of the door.")
             Phase.OPEN -> Words("Open", "The right key is the one that lines up all five cuts. Any other leaves at least one pin in the way.")
-            else -> Words("Pin tumbler lock", "Five pins, each cut in two, keep it from turning.", "Pick a key")
+            else -> Words("Your turn", "Five pins, each cut in two, keep it from turning. Two keys: why does only one open it?", "Pick a key")
         }
 
-    override val dusk get() = when (machine.phase) { Phase.LINING_UP -> 1f; Phase.READY -> 0.8f; Phase.TURNING -> 0.55f; Phase.OPEN -> 0.30f; else -> 0f }
+    override val dusk get() = if (machine.showing) 0f else when (machine.phase) { Phase.LINING_UP -> 1f; Phase.READY -> 0.8f; Phase.TURNING -> 0.55f; Phase.OPEN -> 0.30f; else -> 0f }
 
-    override fun taken() { staged = true }
+    override fun taken() { staged = true; settled = 0f; machine.show() }
     override fun rest() { staged = false; machine.reset(); settled = 0f; tick(0f) }
 
     override fun tick(dt: Float) {

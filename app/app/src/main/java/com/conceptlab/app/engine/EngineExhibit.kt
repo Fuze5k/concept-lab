@@ -19,7 +19,7 @@ import dev.conceptlab.core.engine.Stroke
 import dev.conceptlab.core.shape.Finish
 import dev.conceptlab.core.shape.V3
 
-/** The four-stroke engine: the player turns the wheel by hand or picks a stroke on the dial. */
+/** The four-stroke engine. It runs when he picks it; then the player turns the wheel by hand or picks a stroke on the dial. */
 class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit {
     val machine = EngineMachine()
     override val id = "engine"
@@ -154,23 +154,24 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     override fun drag(x: Float, y: Float, z: Float) = machine.pull(gripX + x, gripY + y)
     override fun letGo() = machine.letGo()
 
-    override val controls get() = if (!machine.started) emptyList() else listOf((if (machine.mode == EngineMachine.Mode.RUNNING) "Stop" else "Let it run") to { machine.runOrStop() })
+    override val controls get() = if (!machine.started) emptyList() else listOf((if (machine.mode == EngineMachine.Mode.RUNNING) "Stop it" else "Let it run") to { machine.runOrStop() })
 
     override val words get() = when {
-        !machine.started && machine.fresh -> Words("An engine, cold", "Nothing burns yet, so nothing moves. It needs a hand to begin.", "Turn the big wheel")
-        machine.since < 4.5f -> Words("It runs", "The fire turns the wheel now. The heavy wheel carries the piston through the three strokes that give nothing.")
+        machine.lively -> Words("A petrol engine", "It runs in four strokes, over and over. Only one of the four pushes: the one with the fire.", "Take the big wheel, or touch a colour")
+        !machine.started && machine.fresh -> Words("Stopped", "Nothing burns, so nothing moves. It needs a hand to begin again.", "Turn the big wheel")
+        machine.since < 4.5f && machine.mode == EngineMachine.Mode.RUNNING -> Words("It runs", "The fire turns the wheel now. The heavy wheel carries the piston through the three strokes that give nothing.")
         !machine.started -> strokes().copy(hint = "Keep turning")
         else -> strokes().let { if (machine.fresh || machine.angle < 1500f) it.copy(hint = "Turn the wheel, or touch a colour on the dial") else it }
     }
 
     private fun strokes() = when (machine.stroke) {
         Stroke.INTAKE -> Words("1  Intake", "The piston goes down and draws fresh fuel and air in past the open left valve.")
-        Stroke.COMPRESSION -> Words("2  Compression", "Both valves are shut. The piston squeezes the mixture into the small space at the top.")
+        Stroke.COMPRESSION -> Words("2  Compression", "The left valve shuts and the rising piston squeezes the mixture into the small space at the top.")
         Stroke.POWER -> Words("3  Power", "A spark lights it. The hot gas pushes the piston down: only this stroke gives work.")
         Stroke.EXHAUST -> Words("4  Exhaust", "The right valve opens and the rising piston pushes the burnt gas out.")
     }
 
     override val dusk get() = 0.14f + 0.62f * Engine.flame(machine.angle).second
-    override fun taken() { machine.cold(); drawn = Float.NaN; tick(0f) }
+    override fun taken() { machine.show(); drawn = Float.NaN; tick(0f) }
     override fun rest() { machine.reset(); drawn = Float.NaN; tick(0f) }
 }

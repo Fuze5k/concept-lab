@@ -261,6 +261,42 @@ class SceneTest {
         assertTrue("busy" in why(529, "overloaded"))
     }
 
+    // Risk: a mistyped key ends up in an error, or a stopped request goes on and costs money.
+    @Test
+    fun aBadKeyStaysSecretAndAStoppedRequestIsNotSent() {
+        fun why(c: AnthropicClient) = try { c.complete("s", emptyList()) } catch (e: ModelException) { e.message.orEmpty() }
+        for (key in listOf("sk-ant-\u0430bc", "sk-ant-a\nb")) why(AnthropicClient(key, endpoint = "http://127.0.0.1:9/")).let { assertTrue("not a whole API key" in it && "sk-ant" !in it, it) }
+        assertEquals("Stopped.", why(AnthropicClient("k", endpoint = "http://127.0.0.1:9/").also { it.cancel() }))
+        // stopped in the middle: the waiting call comes back at once, and no correction is asked for
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val c = AnthropicClient("k", endpoint = "http://127.0.0.1:${server.localPort}/")
+            var calls = 0
+            var made: Made? = null
+            val asks = kotlin.concurrent.thread { made = SceneMaker(object : ModelClient { override fun complete(system: String, messages: List<ChatMessage>): String { calls++; return c.complete(system, messages) } }, "s").make("x") }
+            server.accept().use { Thread.sleep(200); c.cancel(); asks.join(5000) }
+            assertTrue((made as? Made.Failed)?.reason == "Stopped." && calls == 1, "$made $calls")
+        }
+    }
+
+    // Risk: the machine stands still at first, a step comes before the whole, or blood flows through a heart that stands.
+    @Test
+    fun theWholeRunsFirstAndFlowsOnlyWhileItMoves() {
+        val p = ScenePlayer(sample("zipper"))
+        assertTrue(p.whole)
+        var low = 1f
+        var high = 0f
+        repeat(3000) { p.advance(0.016f); low = minOf(low, p.state.u); high = maxOf(high, p.state.u) }
+        assertTrue(low < 0.01f && high > 0.99f, "all its way: $low to $high")
+        p.go(0); assertTrue(!p.whole); p.all(); assertTrue(p.whole && p.step == 0)
+        val h = ScenePlayer(model(pump))
+        repeat(100) { h.advance(0.016f) }
+        assertTrue(h.flowed > 0.5f)
+        h.runOrStop(); repeat(2000) { h.advance(0.016f) }
+        val still = h.flowed
+        repeat(100) { h.advance(0.016f) }
+        assertEquals(still, h.flowed)
+    }
+
     // Risk: the light shows a wrong way of the force. It has to start in the hand and end at what is driven last.
     @Test
     fun theLightFollowsTheForce() {
@@ -270,6 +306,11 @@ class SceneTest {
         assertTrue("post" !in p && "cylinder" !in p, "what stands still has no force to pass on")
         val b = sample("bicycle").force
         assertEquals(0, b["crank"]); assertEquals(0, b["ring_32"]); assertEquals(1, b["chain_mid"]); assertEquals(2, b["hub"]); assertEquals(2, b["tyre"])
+        // a wheel that a rod turns comes after its rod; parts with a timetable of their own come last
+        val s = sample("steam").force
+        assertTrue(s["coupling_rod"]!! < s["rear_wheel"]!! && s["main_rod"]!! < s["crosshead"]!!, s.toString())
+        val h = sample("heart").force
+        assertTrue(h["ball_red"]!! > h["piston_red"]!! && h["flap_blue"]!! > h["piston_blue"]!!, h.toString())
         val z = sample("zipper-first").force
         assertTrue(z.values.toSet().size in 3..7, z.toString())
         val player = ScenePlayer(sample("bicycle"))

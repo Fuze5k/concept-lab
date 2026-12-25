@@ -20,7 +20,7 @@ class LockTest {
     @Test fun rightKeyPutsEverySplitOnTheEdgeAndOpens() {
         val m = LockMachine()
         m.tap(KeyId.GOLD)
-        run(m, 14f) { if (it.turn != 0f) for (i in 0..4) assertEquals(Lock.EDGE, it.splitHeight(i), 1e-4f) }
+        run(m, 36f) { if (it.turn != 0f) for (i in 0..4) assertEquals(Lock.EDGE, it.splitHeight(i), 1e-4f) }
         assertEquals(Phase.OPEN, m.phase)
         assertEquals(LockMachine.OPEN_TURN, m.turn, 0.01f)
     }
@@ -28,7 +28,7 @@ class LockTest {
     @Test fun wrongKeyMissesWithEveryPinAndNeverTurns() {
         val m = LockMachine()
         m.tap(KeyId.STEEL)
-        run(m, 14f) { assertTrue("turned ${it.turn}", abs(it.turn) < 6f) }
+        run(m, 36f) { assertTrue("turned ${it.turn}", abs(it.turn) < 6f) }
         assertEquals(Phase.STUCK, m.phase)
         for (i in 0..4) assertTrue("pin $i", abs(m.splitHeight(i) - Lock.EDGE) > 0.006f)
         assertEquals(0f, m.turn, 0f)
@@ -40,7 +40,7 @@ class LockTest {
         val top = 0.046f // of the bolt above its pin
         m.tap(KeyId.GOLD)
         assertTrue("shut: the bolt stands in the eye", LockShapes.boltHeight(0f) + top > eye + 0.006f)
-        run(m, 14f) { if (it.door > 0f) assertTrue("the bolt is clear of the eye", LockShapes.boltHeight(it.turn) + top < eye - 0.005f) }
+        run(m, 36f) { if (it.door > 0f) assertTrue("the bolt is clear of the eye", LockShapes.boltHeight(it.turn) + top < eye - 0.005f) }
         assertEquals(1f, m.door, 0.01f)
         m.tap(null) // shuts it again: door first, then the bolt
         run(m, 5f) { if (it.door > 0f) assertTrue(LockShapes.boltHeight(it.turn) + top < eye) }
@@ -66,6 +66,29 @@ class LockTest {
         assertEquals(0f, wrong.turn, 0f)
     }
 
+    // Risk: the first showing gives the light away, does not end, or locks the player out.
+    @Test fun itShowsTheWholeOnceAndThenWaitsForHim() {
+        val m = LockMachine()
+        m.show()
+        var open = 0f
+        var bright = 0f
+        var seconds = 0f
+        while (m.phase != Phase.WAITING && seconds < 30f) { m.advance(1 / 60f); seconds += 1 / 60f; open = maxOf(open, m.door); bright = maxOf(bright, m.lineLight) }
+        assertEquals("the door has been open", 1f, open, 0.03f)
+        assertEquals("the light is kept for his own try", 0f, bright, 0f)
+        assertTrue("$seconds s", seconds < 12f && !m.showing)
+        // he need not wait for the end
+        m.show(); run(m, 1f); m.tap(KeyId.STEEL); run(m, 16f)
+        assertEquals(KeyId.STEEL, m.key); assertEquals(Phase.STUCK, m.phase)
+        m.show(); run(m, 1f); m.tap(KeyId.GOLD)
+        while (m.phase != Phase.LINING_UP) m.advance(1 / 60f)
+        // a hand that takes the key while the light still runs does not come too early
+        m.turnByHand(5f)
+        while (m.phase != Phase.READY) m.advance(1 / 60f)
+        m.turnByHand(30f); m.advance(1 / 60f)
+        assertEquals(25f, m.turn, 0.01f)
+    }
+
     @Test fun pinsStandOnTheKeyAndNeverInIt() {
         val m = LockMachine()
         for (k in KeyId.entries) {
@@ -81,7 +104,7 @@ class LockTest {
         m.tap(KeyId.STEEL)
         run(m, 2f)
         m.tap(KeyId.GOLD)
-        run(m, 16f)
+        run(m, 40f)
         assertEquals(KeyId.GOLD, m.key)
         assertEquals(Phase.OPEN, m.phase)
     }
@@ -90,7 +113,7 @@ class LockTest {
         val m = LockMachine()
         m.tap(KeyId.GOLD)
         val heard = ArrayList<LockSound>()
-        run(m, 14f) { heard.addAll(it.drainSounds()) }
+        run(m, 36f) { heard.addAll(it.drainSounds()) }
         assertEquals(listOf(0, 1, 2, 3, 4), heard.filterIsInstance<LockSound.Chime>().map { it.step })
         assertEquals(1, heard.count { it == LockSound.Turn })
     }

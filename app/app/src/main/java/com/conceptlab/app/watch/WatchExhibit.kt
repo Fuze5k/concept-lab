@@ -83,7 +83,7 @@ class WatchExhibit(private val shop: Workshop, kit: WatchShapes.Kit) : Exhibit {
         rest()
     }
 
-    override fun taken() { machine.reset(); draw() }
+    override fun taken() { machine.show(); draw() }
 
     override fun tick(dt: Float) {
         clock += dt
@@ -151,10 +151,11 @@ class WatchExhibit(private val shop: Workshop, kit: WatchShapes.Kit) : Exhibit {
 
     override val words: Words?
         get() = when (machine.phase) {
-            Phase.SLACK -> Words("A watch, asleep", "Its spring is slack, so nothing moves.", "Wind the gold key clockwise")
+            Phase.SLACK -> Words("It has run down", "The spring is slack, so nothing moves.", "Wind the gold key clockwise")
             Phase.WINDING -> Words("You wind it", "The blue spring wraps tight around its axle. It wants to unwind again, and that is all the power a watch has.", "A little more")
             Phase.GLOW -> null
-            Phase.BEATING -> Words("It ticks", "Every swing of the big wheel lets one tooth slip past the red stones. That is a tick. Here it is slowed down: a real watch ticks 5 to 8 times a second.", "Hold the swinging wheel")
+            Phase.BEATING -> if (machine.showing || machine.wound < WatchMachine.LEFT) Words("A watch from inside", "The blue spring drives the wheels, and the swinging wheel lets them go on one tooth at a time. The spring is nearly empty.", "Wind the gold key clockwise")
+                else Words("It ticks", "Each swing lets one tooth slip past the red stones: a tick. The tooth gives the wheel a push in return. A real watch ticks faster, 5 to 8 times a second.", "Hold the swinging wheel")
             Phase.HELD -> Words("Time stands still", "The spring still pushes, but a tooth rests on a red stone. Only the swing of this wheel lets it go.", "Turn it slowly, or let go")
         }
 

@@ -121,6 +121,22 @@ class EngineTest {
         assertEquals("one fire in two turns", 2, heard.count { it == EngineSound.FIRE })
     }
 
+    // Risk: it stops while he first looks at it, or lights again by itself after he has stopped it.
+    @Test
+    fun itRunsFirstAndStopsOnlyWhenHeSaysSo() {
+        val m = EngineMachine()
+        m.show()
+        repeat(500) { m.advance(0.016f); assertTrue("never stops", m.speed > 150f) }
+        assertTrue("three rounds of all four strokes in the first 8 s: ${m.angle}", m.angle > 3 * 720f && m.lively)
+        repeat(300) { m.advance(0.016f) }
+        assertTrue("then slowly, stroke by stroke", !m.lively && m.speed in 70f..90f)
+        m.runOrStop()
+        repeat(900) { m.advance(0.016f) }
+        assertTrue("it stays off", m.standing && !m.started)
+        m.push(); repeat(300) { m.advance(0.016f) }
+        assertTrue("a push past the spark lights it", m.started && m.mode == EngineMachine.Mode.RUNNING)
+    }
+
     // Risk: a cold engine that starts by itself, or that never starts under the hand.
     @Test
     fun aColdEngineStartsUnderTheHand() {

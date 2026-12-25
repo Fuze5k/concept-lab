@@ -20,7 +20,7 @@ sealed interface Asking {
 }
 
 @Composable
-fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, onKey: (String) -> Unit, build: () -> Unit, replay: (Replay) -> Unit, another: () -> Unit, back: () -> Unit) =
+fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, onKey: (String) -> Unit, build: () -> Unit, replay: (Replay) -> Unit, another: () -> Unit, stop: () -> Unit, back: () -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (now) {
             is Asking.Idle -> {
@@ -43,7 +43,7 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
                     else -> "${now.parts} parts so far."
                 }, 23)
                 Line("You can go and look at another thing meanwhile.", 19)
-                Chip("Back to the table", plain = true, act = back)
+                Chips { Chip("Stop asking", act = stop); Chip("Back to the table", plain = true, act = back) }
             }
             is Asking.Failed -> {
                 Line("Not built", 34, bold = true)

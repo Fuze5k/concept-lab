@@ -26,8 +26,15 @@ class EngineMachine {
     /** Nobody has turned the wheel by hand yet. */
     var fresh = true; private set
 
-    /** Has it ever run in front of him? Cold, it waits for a hand that turns it past the spark. */
+    /** Once stopped it is cold: then it waits for a hand that turns it past the spark. */
     var started = true; private set
+
+    /** Still turning out after it was switched off: this does not light it again. */
+    private var dying = false
+
+    /** At first it runs as a whole, at a lively pace, until he takes something or has seen enough; then so slowly that the strokes can be told apart. */
+    var lively = false; private set
+    private var seen = 0f
 
     /** Seconds since the first fire. */
     var since = 99f; private set
@@ -37,17 +44,23 @@ class EngineMachine {
 
     fun drainSounds(): List<EngineSound> = sounds.toList().also { sounds.clear() }
 
-    fun reset() { mode = Mode.RUNNING; angle = 0f; speed = 0f; fresh = true; started = true; since = 99f; sounds.clear() }
+    fun reset() { mode = Mode.RUNNING; angle = 0f; speed = 0f; fresh = true; started = true; since = 99f; dying = false; lively = false; seen = 0f; sounds.clear() }
+
+    /** Picked from the table: the whole engine, running. */
+    fun show() { reset(); lively = true; speed = 200f }
 
     /** Stands still at the beginning of the intake. */
     fun cold() { reset(); mode = Mode.COASTING; angle = 24f; started = false }
 
-    private fun start() { started = true; since = 0f; mode = Mode.RUNNING; speed = handSpeed.coerceIn(KICK, 540f); sounds.add(EngineSound.START) }
+    private fun start() { started = true; dying = false; lively = false; since = 0f; mode = Mode.RUNNING; speed = handSpeed.coerceIn(KICK, 540f); sounds.add(EngineSound.START) }
 
-    /** Only touched: a push that is just enough. */
-    fun push() { mode = Mode.COASTING; speed = 440f; handSpeed = speed }
+    /** Only touched: a push that is just enough to carry it past the next spark, wherever it stands. */
+    fun push() { dying = false; mode = Mode.COASTING; speed = maxOf(440f, (Engine.SPARK - angle).mod(720f) * 1.1f + 110f); handSpeed = speed }
 
-    fun runOrStop() { started = true; mode = if (mode == Mode.RUNNING) Mode.COASTING else Mode.RUNNING }
+    fun runOrStop() {
+        lively = false
+        if (mode == Mode.RUNNING) { mode = Mode.COASTING; started = false; dying = true; fresh = true } else { mode = Mode.RUNNING; started = true; dying = false }
+    }
 
     /** Goes forward to the middle of a stroke and stops. */
     fun goTo(s: Stroke) {
@@ -55,11 +68,12 @@ class EngineMachine {
         goal = angle + (at - angle).mod(720f)
         if (goal - angle < 1f) return
         mode = Mode.GOING
+        lively = false; dying = false
         started = true
     }
 
     /** The hand takes the wheel at (x, y) from its axis, seen by the player. */
-    fun grab(x: Float, y: Float) { mode = Mode.HAND; grip = atan2(x, y); gripAngle = angle; handSpeed = 0f; wanted = angle }
+    fun grab(x: Float, y: Float) { lively = false; dying = false; mode = Mode.HAND; grip = atan2(x, y); gripAngle = angle; handSpeed = 0f; wanted = angle }
     private var wanted = 0f
 
     fun pull(x: Float, y: Float) {
@@ -79,7 +93,10 @@ class EngineMachine {
         val before = angle
         since += dt
         when (mode) {
-            Mode.RUNNING -> { speed += (RUN - speed) * (1f - exp(-dt * 2.5f)); angle += speed * dt }
+            Mode.RUNNING -> {
+                if (lively) { seen += dt; if (seen > SHOW) lively = false }
+                speed += ((if (lively) LIVELY else RUN) - speed) * (1f - exp(-dt * 2.5f)); angle += speed * dt
+            }
             Mode.HAND -> {
                 angle += (wanted - angle) * (1f - exp(-dt * 18f)) // a heavy wheel follows the hand softly
                 handSpeed += ((angle - before) / dt - handSpeed) * (1f - exp(-dt * 9f))
@@ -91,7 +108,8 @@ class EngineMachine {
                 if (left <= speed * dt) { angle = goal; speed = 0f; mode = Mode.COASTING; sounds.add(EngineSound.STOP) } else angle += speed * dt
             }
         }
-        if (!started && (mode == Mode.HAND || speed > 40f) && passed(before, angle, Engine.SPARK)) start()
+        if (dying && standing) dying = false
+        if (!started && !dying && (mode == Mode.HAND || speed > 40f) && passed(before, angle, Engine.SPARK)) start()
         for ((at, s) in EVENTS) if (passed(before, angle, at)) sounds.add(s)
     }
 
@@ -100,6 +118,9 @@ class EngineMachine {
 
     companion object {
         const val RUN = 78f
+        /** The first look: so fast, and for so many seconds. */
+        const val LIVELY = 330f
+        const val SHOW = 9f
         /** How fast the first fire throws it round. */
         const val KICK = 420f
         /** Where each stroke shows best. */

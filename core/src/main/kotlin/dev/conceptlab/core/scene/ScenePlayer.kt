@@ -22,6 +22,12 @@ class ScenePlayer(val model: SceneModel) {
     var mode = Mode.RUNNING; private set
     val step get() = state.step
 
+    /** At first the machine is seen as a whole, running all its way; the steps come when he asks for them. */
+    var whole = true; private set
+
+    /** How far the blood, the steam or the water has gone, in seconds of a machine that runs by itself. It moves only when the machine does. */
+    var flowed = 0f; private set
+
     /** Seconds in this step: what is named in it shines at first. */
     var time = 0f; private set
 
@@ -73,14 +79,18 @@ class ScenePlayer(val model: SceneModel) {
     private var back = false
     private var rest = 0f
 
-    fun reset() { state = model.start(); mode = Mode.RUNNING; time = 0f; fresh = true; speed = 0f; back = false; rest = 0f; taken = null; light = -1f; shown = false; byHand = 0f; sounds.clear(); voices.clear(); struck.clear() }
+    fun reset() { whole = true; flowed = 0f; state = model.start(); mode = Mode.RUNNING; time = 0f; fresh = true; speed = 0f; back = false; rest = 0f; taken = null; light = -1f; shown = false; byHand = 0f; sounds.clear(); voices.clear(); struck.clear() }
 
     fun go(to: Int) {
-        if (to !in scene.steps.indices || to == step) return
+        if (to !in scene.steps.indices || (to == step && !whole)) return
+        whole = false
         state = SceneState(state.u, to, state.angles)
         time = 0f; back = true; rest = 0f // a sliding drive goes to the start of its stretch first
         if (mode == Mode.COASTING) mode = Mode.RUNNING
     }
+
+    /** Back to the first look. */
+    fun all() { if (whole) return; state = SceneState(state.u, 0, state.angles); whole = true; time = 0f; back = false; rest = 0f; mode = Mode.RUNNING }
 
     fun runOrStop() { mode = if (mode == Mode.RUNNING) Mode.COASTING else Mode.RUNNING }
 
@@ -138,6 +148,7 @@ class ScenePlayer(val model: SceneModel) {
             Mode.RUNNING -> if (turning) { speed += (1f / drive.seconds - speed) * (1f - exp(-dt * 2.5f)); u += speed * dt } else u = slide(dt, u)
         }
         state = model.move(state, u, step)
+        flowed += abs(u - before) * drive.seconds
         for (s in struck) s.setValue(s.value * exp(-dt * 3.2f))
         listen(before, u)
         if (mode == Mode.HAND) {
@@ -152,7 +163,7 @@ class ScenePlayer(val model: SceneModel) {
 
     private fun slide(dt: Float, u: Float): Float {
         if (rest > 0f) { rest -= dt; return u }
-        val (from, to) = scene.steps[step].play!!
+        val (from, to) = if (whole) listOf(0f, 1f) else scene.steps[step].play!!
         val goal = if (back) from else to
         val pace = dt / drive.seconds * (if (back) 1.8f else 1f)
         if (abs(goal - u) <= pace) { back = !back; rest = if (back) 1.3f else 0.6f; return goal }

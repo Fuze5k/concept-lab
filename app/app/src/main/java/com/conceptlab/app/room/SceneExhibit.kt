@@ -100,6 +100,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private val flows: List<Beads>
 
     private var dressed = -1
+    private var seenWhole = true
     private var drawn = Float.NaN
     private var clock = 0f
     private var wave = 0
@@ -163,9 +164,9 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
             SceneSound.LIGHT -> { wave = 0; shop.play("wake") }
             SceneSound.FOLLOW -> shop.play("chime${wave++ % 5}")
         }
-        if (dressed != player.step) dress(player.step)
+        if (dressed != player.step || seenWhole != player.whole) { seenWhole = player.whole; dress(player.step) }
         shine()
-        for (f in flows) if (f.id in scene.steps[player.step].flows) run(f)
+        for (f in flows) if (flowing(f.id)) run(f)
         if (player.state.u == drawn) return
         drawn = player.state.u
         val poses = model.poses(player.state)
@@ -180,8 +181,11 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         val s = scene.steps[step]
         for (i in model.items) things[i.index]?.let { e -> e.enabled = model.shown(i, step); wear(e, i.part, i.part.id in s.glass) }
         for (c in chains) { c.whole.enabled = model.shown(c.part, step); c.links.forEach { wear(it, c.part, c.part.id in s.glass) } }
-        for (f in flows) f.beads.forEach { it.enabled = f.id in s.flows }
+        for (f in flows) f.beads.forEach { it.enabled = flowing(f.id) }
     }
+
+    /** Seen as a whole, everything flows that flows in any step. */
+    private fun flowing(id: String) = if (player.whole) scene.steps.any { id in it.flows } else id in scene.steps[player.step].flows
 
     private fun wear(e: Entity, p: ScenePart, glass: Boolean) {
         val c = coats.getValue(p.id)
@@ -196,7 +200,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
         for ((id, c) in coats) if (c.named) {
             // what the hand can take asks for it until he has
             val ask = if (staged && player.fresh && id == scene.drive.part) 0.55f * Workshop.asks(clock) else 0f
-            val k = max(ask, if (player.following) 0f else if (id in s.look) 0.10f + 0.55f * pulse else 0f)
+            val k = max(ask, if (player.following || player.whole) 0f else if (id in s.look) 0.10f + 0.55f * pulse else 0f)
             // the light that follows the force is warm on every colour, and so is a part that sounds
             val w = max(player.lit(id), 0.8f * player.struck(id))
             c.plain.setEmissiveColor(Color4(c.light.red * k + 1.0f * w, c.light.green * k + 0.62f * w, c.light.blue * k + 0.20f * w, 1f))
@@ -205,7 +209,8 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     }
 
     private fun run(f: Beads) = f.beads.forEachIndexed { n, e ->
-        val t = (clock / f.seconds + n / f.beads.size.toFloat()).mod(1f)
+        // it goes on only while the machine moves, and one way only, as valves let it
+        val t = (player.flowed / f.seconds + n / f.beads.size.toFloat()).mod(1f)
         var left = t * f.length
         var at = f.path.last()
         for ((a, b) in f.path.zipWithNext()) { val l = (b - a).length(); if (left <= l) { at = a + (b - a) * (left / l); break }; left -= l }
@@ -229,8 +234,9 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
 
     override val controls: List<Pair<String, () -> Unit>>
         get() = listOfNotNull(
-            if (player.step > 0) "Back" to { asked = null; player.go(player.step - 1) } else null,
-            if (player.step < scene.steps.lastIndex) "Next step" to { asked = null; player.go(player.step + 1) } else null,
+            if (player.whole) "Part by part" to { asked = null; player.go(0) } else null,
+            if (!player.whole) (if (player.step > 0) "Back" to { asked = null; player.go(player.step - 1) } else "The whole" to { asked = null; player.all() }) else null,
+            if (!player.whole && player.step < scene.steps.lastIndex) "Next step" to { asked = null; player.go(player.step + 1) } else null,
             (if (player.mode == ScenePlayer.Mode.RUNNING) "Stop it" else "Let it run") to { player.runOrStop() },
             if (!player.fresh) "Follow the force" to { asked = null; player.follow() } else null,
         )
@@ -239,11 +245,12 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private val handle = (scene.parts.firstOrNull { p -> p.on == scene.drive.part && Regex("grip|knob|handle", RegexOption.IGNORE_CASE).containsMatchIn(p.name) } ?: model.byId.getValue(scene.drive.part)).name.lowercase()
 
     override val words: Words?
-        get() = if (player.following) null else asked?.let { Words(it.name, it.info) } ?: scene.steps[player.step].let {
-            Words(it.title, it.text, if (!player.fresh) null else "Take the $handle and ${if (scene.drive.kind == DriveKind.TURN) "turn" else "move"} it", if (player.step == 0) origin else null)
+        get() = if (player.following) null else asked?.let { Words(it.name, it.info) } ?: if (player.whole) Words(scene.title, scene.summary, if (player.fresh) take else null, origin) else scene.steps[player.step].let {
+            Words(it.title, it.text, if (player.fresh) take else null)
         }
+    private val take get() = "Take the $handle and ${if (scene.drive.kind == DriveKind.TURN) "turn" else "move"} it"
 
-    override val dusk get() = if (player.following) 0.9f else if (scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f
+    override val dusk get() = if (player.following) 0.9f else if (!player.whole && scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f
     private var staged = false
     override fun taken() { staged = true }
     override fun rest() { staged = false; player.reset(); asked = null; dressed = -1; drawn = Float.NaN; tick(0f) }

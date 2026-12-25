@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 
 private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush", "knock", "thud") + (60..84).map { "note$it" }
 
-private const val PLACES = 9
+private const val PLACES = 10
 private const val BACK = "Back to the table"
 
 /** Said on the first card of a scene that ships with the app. */
@@ -76,6 +76,7 @@ fun RoomStage() {
     var topic by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf<ModelClient?>(null) }
 
     /** Asks, waits, checks, and puts the answer on the table. Shapes are worked out beside the main thread. */
     fun build(question: String, live: Boolean, client: (heard: (String) -> Unit) -> ModelClient) {
@@ -89,12 +90,16 @@ fun RoomStage() {
             val made = withContext(Dispatchers.IO) {
                 val hear = { text: String -> Regex("\"shape\"").findAll(text).count().let { n -> if (n != turn.parts) { turn = turn.copy(parts = n); now(turn) } } }
                 val system = ScenePrompt.system(ctx.read("FORMAT.md"), ctx.read("example-pump.json"))
-                try { SceneMaker(client(hear), system).make(question) { attempt, faults -> turn = Asking.Working(question, live, 0, attempt, faults); now(turn) } } catch (e: RuntimeException) {
-                    Log.e(TAG, "building failed", e); Made.Failed("Something went wrong while building it. Try again.", emptyList())
+                try { SceneMaker(client(hear).also { running = it }, system).make(question) { attempt, faults -> turn = Asking.Working(question, live, 0, attempt, faults); now(turn) } } catch (e: RuntimeException) {
+                    // no message of the error: it could hold what the player typed
+                    Log.e(TAG, "building failed: ${e.javaClass.simpleName} at ${e.stackTrace.firstOrNull()}"); Made.Failed("Something went wrong while building it. Try again.", emptyList())
                 }
             }
+            // stopped by the player: nothing to show
+            val stopped = running == null
+            running = null
             when (made) {
-                is Made.Failed -> { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.map { it.plain }.distinct().take(3)) { build(question, live, client) }; dome.named = -1 }
+                is Made.Failed -> if (stopped) { asking = Asking.Idle; dome.named = -1 } else { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.map { it.plain }.distinct().take(3)) { build(question, live, client) }; dome.named = -1 }
                 is Made.Ok -> {
                     val kit = withContext(Dispatchers.Default) { SceneKit(made.model).also { r.shop.prepare(SceneExhibit.meshes(it)) } }
                     val e = SceneExhibit(
@@ -154,7 +159,7 @@ fun RoomStage() {
         attachments = {
             AttachmentPanel(id = "card") { if (!atDome) Card(said, controls) }
             AttachmentPanel(id = "ask") {
-                if (atDome) Box(Modifier.width(420.dp).plate()) { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
+                if (atDome) Box(Modifier.width(420.dp).plate()) { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { running?.cancel(); running = null }, { room?.open(null) }) }
             }
             for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it, names.count { n -> n.note != null }) } }
         },
@@ -214,7 +219,7 @@ fun RoomStage() {
             controls = r.shown?.let { it.controls + (BACK to { r.open(null) }) } ?: emptyList()
         }
     }
-    DisposableEffect(Unit) { onDispose { room?.close(); room = null } }
+    DisposableEffect(Unit) { onDispose { running?.cancel(); room?.close(); room = null } }
 }
 
 // The view's own pixels, measured from its hits: how many make a metre, and where the middle of the table's top is.

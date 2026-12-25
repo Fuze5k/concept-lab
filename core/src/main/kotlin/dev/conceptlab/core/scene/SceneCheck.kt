@@ -279,10 +279,9 @@ object SceneCheck {
 
     private fun thick(p: ScenePart) = when (val f = p.shape) { is Form.Gear -> f.thick; is Form.Sprocket -> f.thick; else -> 5f }
 
-    /** The same question at many moments of one round. */
+    /** The same question at many moments of one round, in every step. */
     private fun <T> samples(m: SceneModel, ask: (SceneState) -> T): List<T> {
-        var s = m.start()
-        return List(25) { i -> s = m.move(s, i / 24f, 0); ask(s) }
+        return m.scene.steps.indices.flatMap { step -> var s = SceneState(0f, step, emptyMap()); List(73) { i -> s = m.move(s, i / 72f, step); ask(s) } }
     }
 
     /** Nothing leaves the stand, and everything touches something that at last touches the stand. */

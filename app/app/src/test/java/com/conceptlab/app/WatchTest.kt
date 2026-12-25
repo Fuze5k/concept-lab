@@ -82,6 +82,28 @@ class WatchTest {
         assertEquals("the spring is full", WatchMachine.FULL, m.wound, 0.001f)
     }
 
+    // Risk: it stands still when he first sees it, never runs down, or runs down in the library.
+    @Test
+    fun itBeatsFirstAndThenItsSpringIsEmpty() {
+        val m = WatchMachine()
+        m.show()
+        var good = 0f
+        var all = 0f
+        while (m.phase != Phase.SLACK && all < 60f) { m.advance(0.016f); all += 0.016f; if (m.wound > 0.05f) good = all }
+        println("beats fully for $good s, stands after $all s")
+        assertTrue("$good s, $all s", good in 5f..8f && all in 10f..25f)
+        repeat(200) { m.advance(0.016f) }
+        assertEquals("an empty spring does not start it again", Phase.SLACK, m.phase)
+        // wound while it still beats: the light comes, and the beat goes on
+        m.show(); m.drainSounds(); wind(m, 1.1f)
+        assertEquals(Phase.GLOW, m.phase)
+        val b = m.balance
+        repeat(20) { m.advance(0.016f) }
+        assertTrue("it swings on", abs(m.balance - b) > 5f)
+        m.wake(); repeat(5000) { m.advance(0.016f) }
+        assertEquals("in the library it beats for ever", Phase.BEATING, m.phase)
+    }
+
     // Risk: time running on while the player holds the balance, or not starting again.
     @Test
     fun heldTimeStandsStill() {
