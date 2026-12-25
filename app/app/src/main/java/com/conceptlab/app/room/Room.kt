@@ -212,7 +212,8 @@ class Room(val shop: Workshop) {
         val on = shown
         hold = when {
             part?.getName() == KNOB -> { from = table; Hold.TABLE }
-            on == null -> Hold.NONE
+            // pulled off the shelf, it comes
+            on == null -> { owner(part)?.let(::open); Hold.NONE }
             part?.getName() == BASE && on.id != ASK -> { start = yaw; pulled = yaw; spin = 0f; yawGoal = null; turnedOnce = true; Hold.BASE }
             on.take(part) -> { (Q.y(-yaw).turn(at - table) * (1f / on.size)).let { on.takenAt(it.x, it.y) }; Hold.MACHINE }
             else -> Hold.NONE
@@ -236,6 +237,13 @@ class Room(val shop: Workshop) {
         if (hold == Hold.MACHINE) shown?.letGo()
         if (hold == Hold.TABLE) Log.i(TAG, "table at %.2f %.2f %.2f".format(table.x, table.y, table.z))
         hold = Hold.NONE
+    }
+
+    /** The table comes up a forearm below the eyes, whether he sits or stands; after that only he moves it. */
+    fun suit(eyes: Float) {
+        if (table.y != TABLE_Y || eyes !in 0.8f..2.2f) return
+        table = V3(table.x, (eyes - BELOW_EYES).coerceIn(LOWEST, HIGHEST), table.z); stand()
+        Log.i(TAG, "eyes at %.2f, table at %.2f".format(eyes, table.y))
     }
 
     /** Puts the table where it belongs; its legs reach the floor at every height. */
@@ -344,6 +352,7 @@ class Room(val shop: Workshop) {
         /** For someone who sits, and for someone tall. */
         private const val LOWEST = 0.62f
         private const val HIGHEST = 1.50f
+        private const val BELOW_EYES = 0.39f
         private const val KNOB = "table_knob"
         private const val BASE = "base"
         /** How large a thing may stand on the shelf, as a part of its size on stage. */

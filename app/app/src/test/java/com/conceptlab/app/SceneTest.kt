@@ -309,9 +309,9 @@ class SceneTest {
         val b = sample("bicycle").force
         assertEquals(0, b["crank"]); assertEquals(0, b["ring_32"]); assertEquals(1, b["chain_mid"]); assertEquals(2, b["hub"]); assertEquals(2, b["tyre"])
         // a wheel that a rod turns comes after its rod; parts with a timetable of their own come last
-        val s = sample("steam").force
+        val s = sample("steam-first").force
         assertTrue(s["coupling_rod"]!! < s["rear_wheel"]!! && s["main_rod"]!! < s["crosshead"]!!, s.toString())
-        val h = sample("heart").force
+        val h = sample("heart-first").force
         assertTrue(h["ball_red"]!! > h["piston_red"]!! && h["flap_blue"]!! > h["piston_blue"]!!, h.toString())
         val z = sample("zipper-first").force
         assertTrue(z.values.toSet().size in 3..7, z.toString())
@@ -364,7 +364,7 @@ class SceneTest {
     @Test
     fun unusualMachinesAreUnderstood() {
         val dir = File("../../spec/replies")
-        val text = File("../../concepts/steam.json").readText()
+        val text = File("../../spec/replies/steam-first.json").readText()
         val steam = model(text)
         assertTrue(steam.scene.parts.any { it.inside == "cylinder" })
         assertFault(text.swap("[[5, 0], [36, 0], [36, 94], [0, 94], [0, 88], [30, 88]", "[[5, 0], [36, 0], [36, 44], [0, 44], [0, 38], [30, 38]"), "stay inside")

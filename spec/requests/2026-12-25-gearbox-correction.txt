@@ -1,0 +1,2 @@
+The program found these faults. Correct every one, keep what was good, and reply with only the whole corrected JSON object:
+- part fork: the pin swings 128.0 mm to the side, too far for a length of 131.47

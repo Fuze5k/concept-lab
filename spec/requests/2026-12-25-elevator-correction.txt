@@ -1,0 +1,3 @@
+The program found these faults. Correct every one, keep what was good, and reply with only the whole corrected JSON object:
+- $.parts[19] (bolt_r).on: leave out on
+- $.parts[20] (bolt_l).on: leave out on

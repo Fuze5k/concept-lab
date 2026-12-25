@@ -15,8 +15,8 @@ import com.conceptlab.app.room.WRONG
 /** What became of the question. */
 sealed interface Asking {
     data object Idle : Asking
-    data class Working(val topic: String, val live: Boolean, val parts: Int, val attempt: Int, val faults: Int) : Asking
-    data class Failed(val topic: String, val why: String, val faults: List<String>, val again: () -> Unit) : Asking
+    data class Working(val topic: String, val live: Boolean, val parts: Int, val attempt: Int, val faults: List<String>) : Asking
+    data class Failed(val topic: String, val why: String, val faults: List<String>, val live: Boolean, val again: () -> Unit) : Asking
 }
 
 @Composable
@@ -31,17 +31,18 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
                 Line("Or ask your own question", 20, bold = true, color = AMBER)
                 Field(topic, onTopic, "How does a clock keep time?")
                 Field(key, onKey, "Your Anthropic API key", secret = true)
-                Line("The key stays in memory only. A machine takes two to four minutes and costs about 0.20 to 0.30 dollars, more with corrections.", 17)
+                Line("The key stays in memory only. We expect two to four minutes and 0.20 to 0.30 dollars for a machine, more with corrections.", 17)
                 Chips { Chip("Build it", topic.isNotBlank() && key.isNotBlank(), act = build); Chip("Back to the table", plain = true, act = back) }
             }
             is Asking.Working -> {
                 Line(now.topic, 34, bold = true)
                 Line(when {
-                    now.attempt > 1 -> "The check found ${now.faults} ${if (now.faults == 1) "fault" else "faults"}. Claude is correcting ${if (now.faults == 1) "it" else "them"}, try ${now.attempt} of 3."
+                    now.attempt > 1 -> "The check refused the last answer. Claude is correcting it, try ${now.attempt} of 3."
                     !now.live && now.parts == 0 -> "A recorded answer, played back faster than it was written."
                     now.parts == 0 -> "Claude is thinking the mechanism through."
                     else -> "${now.parts} parts so far."
                 }, 23)
+                for (f in now.faults) Line("The check found: $f.", 20, color = WRONG)
                 Line("You can go and look at another thing meanwhile.", 19)
                 Chips { Chip("Stop asking", act = stop); Chip("Back to the table", plain = true, act = back) }
             }
@@ -51,7 +52,8 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
                 Line(now.why, 23)
                 // the player sees what the check saw
                 for (f in now.faults) Line("The check found: $f.", 20, color = WRONG)
-                Chips { Chip("Try again", act = now.again); Chip("Another question", act = another) }
+                if (now.live) Field(key, onKey, "Your Anthropic API key", secret = true)
+                Chips { Chip("Try again", !now.live || key.isNotBlank(), act = now.again); Chip("Another question", act = another) }
                 Chip("Back to the table", plain = true, act = back)
             }
         }

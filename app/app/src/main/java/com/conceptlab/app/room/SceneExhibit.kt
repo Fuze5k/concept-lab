@@ -59,7 +59,10 @@ class SceneKit(val model: SceneModel) {
 }
 
 /** A machine that Claude described, standing on the table like the hand-made ones. [origin] says whether it is a recorded reply or a live one. */
-class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, override val note: String, private val origin: String, override val id: String = kit.model.scene.id) : Exhibit {
+class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, override val note: String, private val origin: String, override val id: String = kit.model.scene.id, private val fault: Fault? = null) : Exhibit {
+    /** A machine that the check has refused: it stands still, the parts to blame in red. */
+    class Fault(val parts: Set<String>, val words: Words)
+
     private val model = kit.model
     private val scene = model.scene
     val player = ScenePlayer(model)
@@ -72,7 +75,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
 
     /** What a part wears: plain, and when a step names it, shining or as glass. */
     private inner class Coats(p: ScenePart) {
-        val named = p.id == scene.drive.part || p.id in model.force || scene.sounds.any { it.part == p.id } || scene.steps.any { p.id in it.look }
+        val named = fault != null && p.id in fault.parts || p.id == scene.drive.part || p.id in model.force || scene.sounds.any { it.part == p.id } || scene.steps.any { p.id in it.look }
         val plain = if (named) own(p.finish.finish, paint(p)) else common(p)
         val glass = if (scene.steps.any { p.id in it.glass }) own(Finish.GLASS, p.rgb) else null
         val light = Workshop.colour(p.rgb)
@@ -154,7 +157,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     override fun tick(dt: Float) {
         clock += dt
         if (stays > 0f) { stays -= dt; if (stays <= 0f) asked = null }
-        player.advance(dt)
+        if (fault == null) player.advance(dt)
         // on the shelf it moves without a sound
         for (v in player.drainVoices()) shop.play(v.note?.let { "note$it" } ?: v.play)
         // a machine with a voice of its own is not talked over
@@ -186,7 +189,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     }
 
     /** Seen as a whole, everything flows that flows in any step. */
-    private fun flowing(id: String) = if (player.whole) scene.steps.any { id in it.flows } else id in scene.steps[player.step].flows
+    private fun flowing(id: String) = if (fault != null) false else if (player.whole) scene.steps.any { id in it.flows } else id in scene.steps[player.step].flows
 
     private fun wear(e: Entity, p: ScenePart, glass: Boolean) {
         val c = coats.getValue(p.id)
@@ -195,6 +198,11 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
 
     /** What the step speaks of glows up twice and keeps a little of it. */
     private fun shine() {
+        if (fault != null) {
+            val k = 0.35f + 0.65f * Workshop.asks(clock)
+            for (id in fault.parts) coats[id]?.plain?.setEmissiveColor(Color4(1.1f * k, 0.03f * k, 0.02f * k, 1f))
+            return
+        }
         val t = player.time
         val pulse = if (t < 2.4f) 0.5f - 0.5f * kotlin.math.cos(t / 2.4f * 4 * PI.toFloat()) else 0f
         val s = scene.steps[player.step]
@@ -221,6 +229,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     }
 
     override fun tap(part: Entity?) {
+        if (fault != null) return
         asked = model.byId[part?.getName().orEmpty().removeSuffix("_link")]
         stays = if (asked == null) 0f else TALK
         if (asked == null) player.runOrStop()
@@ -228,13 +237,13 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
 
     private var hold: String? = null
     private var grip = V3(0f, 0f, 0f)
-    override fun take(part: Entity?): Boolean { hold = part?.getName()?.takeIf { it in model.byId }; return true }
+    override fun take(part: Entity?): Boolean { hold = part?.getName()?.takeIf { it in model.byId }; return fault == null }
     override fun takenAt(x: Float, y: Float) { grip = V3(x, y - SLAB, 0f) * 1000f; asked = null; player.grab(hold, grip) }
     override fun drag(x: Float, y: Float, z: Float) = player.pull(grip + V3(x, y, z) * 1000f)
     override fun letGo() = player.letGo()
 
     override val controls: List<Pair<String, () -> Unit>>
-        get() = listOfNotNull(
+        get() = if (fault != null) emptyList() else listOfNotNull(
             if (player.whole) "Part by part" to { asked = null; player.go(0) } else null,
             if (!player.whole) (if (player.step > 0) "Back" to { asked = null; player.go(player.step - 1) } else "The whole" to { asked = null; player.all() }) else null,
             if (!player.whole && player.step < scene.steps.lastIndex) "Next step" to { asked = null; player.go(player.step + 1) } else null,
@@ -246,7 +255,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private val handle = (scene.parts.firstOrNull { p -> p.on == scene.drive.part && Regex("grip|knob|handle", RegexOption.IGNORE_CASE).containsMatchIn(p.name) } ?: model.byId.getValue(scene.drive.part)).name.lowercase()
 
     override val words: Words?
-        get() = if (player.following) null else asked?.let { Words(it.name, it.info) } ?: if (player.whole) Words(scene.title, scene.summary, if (player.fresh) take else null, origin) else scene.steps[player.step].let {
+        get() = if (fault != null) fault.words else if (player.following) null else asked?.let { Words(it.name, it.info) } ?: if (player.whole) Words(scene.title, scene.summary, if (player.fresh) take else null, origin) else scene.steps[player.step].let {
             Words(it.title, it.text, if (player.fresh) take else null)
         }
     private val take get() = "Take the $handle and ${if (scene.drive.kind == DriveKind.TURN) "turn" else "move"} it"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One take for the clip: a visit to the table, all of it by the emulator's own pointer. Usage: tools/take.sh OUT.mp4 [slow] [lock engine watch steam musicbox heart ask broken table]
+# One take for the clip: a visit to the table, all of it by the emulator's own pointer. Usage: tools/take.sh OUT.mp4 [slow] [lock engine watch steam windmill musicbox gearbox sewing table]
 # slow = 4 runs the scene at a quarter of its speed, for a Mac that is too busy to film smoothly; make-clip.py plays it back at 1x.
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,12 +36,12 @@ play() {
         press "Let it run" "card"; t 1.2; press "Stop it" "card Stopped"; t 1.6; turn wheel_top 0 1.451 330 2.6; turn wheel_top 0 1.451 330 2.2; turn wheel_top 0 1.451 200 1.6; heard "sound start" 0; t 4; press "Back to the table" "on stage: library" ;;
       watch) click shelf_watch "on stage: watch"; heard "card It has run down" 0 900; t 1.4; turn key_top -0.1575 1.488 300 2.2; turn key_top -0.1575 1.488 200 1.5; heard "card It ticks" 0; t 3.2
         turn balance_right 0.1752 1.6307 -150 2; t 0.8; click balance "tap on watch_balance"; t 2.4; click balance "tap on watch_balance"; t 2; press "Back to the table" "on stage: library" ;;
-      steam) click shelf_steam-loco-drive "on stage: steam"; t 5; turn mm:-42,128,12 -42 80 400 3.4; t 5; press "Part by part" "card Steam pushes"; t 3; press "Next step" "card The blue valve"; t 3; press "Back to the table" "on stage: library" ;;
+      steam) click shelf_steam-locomotive-drive "on stage: steam"; t 5; turn mm:-40,142,-6 -40 92 400 3.6; t 1.5; press "Follow the force" "card null"; t 5; press "Part by part" "card Steam pushes"; t 3; press "Next step" "card Straight"; t 3; press "Back to the table" "on stage: library" ;;
+      windmill) click shelf_windmill-flour "on stage: windmill"; t 6; turn mm:-50,420,88 -50 330 400 4; t 3; pull base 0.16 0 0 1.4; t 3; press "Back to the table" "on stage: library" ;;
       musicbox) click shelf_music-box "on stage: music"; t 8.6; pull mm:208,190,58 0 -0.20 0 3; t 0.4; pull mm:208,170,58 0 0.16 0 2; t 2; press "Back to the table" "on stage: library" ;;
-      heart) click shelf_heart-pump "on stage: heart"; t 5; turn mm:222,80,16 180 80 700 4.5; t 4; press "Back to the table" "on stage: library" ;;
-      ask) click shelf_ask "on stage: ask"; t 1.5; press "Sewing machine" "card null"; heard "asked:" 0 900; t 5; turn mm:135,368,8 135 330 400 3.2; t 5; press "Back to the table" "on stage: library" ;;
-      broken) click shelf_ask "on stage: ask"; t 1; adb shell setprop debug.conceptlab "log=1,speed=$(python3 -c "print(1/$slow)"),ask=broken"; heard "asked: Claude" 0 900; t 5; press "Back to the table" "on stage: library" ;;
-      table) t 5 ;;
+      gearbox) click shelf_ask "on stage: ask"; t 1.5; press "Gearbox, corrected once" "ConceptLab: asking"; heard "refused: " 0 900; t 5; heard "asked:" 0 900; t 5; pull mm:50,420,0 -0.07 0 0 2.4; t 2.5; pull mm:20,420,0 0.07 0 0 2; t 2; press "Back to the table" "on stage: library" ;;
+      sewing) click shelf_ask "on stage: ask"; t 1.5; press "Sewing machine" "ConceptLab: asking"; heard "asked:" 0 900; t 5; turn mm:135,368,8 135 330 400 3.2; t 4; press "Back to the table" "on stage: library" ;;
+      table) t 3; pull knob 0 -0.08 0 1.4; t 1.5; pull 0.612,1.22,-1.08 0 0.09 0 1.4; t 2 ;;
     esac
     t 1.4
   done

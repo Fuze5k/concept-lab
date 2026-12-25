@@ -13,11 +13,15 @@ import kotlinx.serialization.json.JsonObject
 
 /** One fault: where, and what to do about it, in words that go back to the model. */
 data class Issue(val code: String, val path: String, val message: String) {
+    /** The part to blame, if it is one. */
+    val part: String? get() = path.takeIf { it.startsWith("part ") }?.removePrefix("part ")
+
     /** The same for the player, without numbers. */
     val plain: String get() = when (code) {
         "gears" -> "two gears do not mesh"
         "chain" -> "a chain does not fit its wheels"
         "rod" -> "a rod would have to stretch"
+        "reach" -> "a link is too short for the way its pin goes"
         "inside" -> "a part would leave its housing"
         "drive" -> "nothing moves under the hand"
         "sound" -> "something would sound without moving"
@@ -31,8 +35,8 @@ data class Issue(val code: String, val path: String, val message: String) {
 
 sealed interface SceneResult {
     data class Ok(val scene: Scene, val model: SceneModel) : SceneResult
-    /** [issues] are written so that they can go back to the model as they are. */
-    data class Bad(val issues: List<Issue>) : SceneResult
+    /** [issues] are written so that they can go back to the model as they are. [model] is there when only the mechanics are wrong: it can be looked at. */
+    data class Bad(val issues: List<Issue>, val model: SceneModel? = null) : SceneResult
 }
 
 /**
@@ -68,8 +72,9 @@ object SceneCheck {
             for (p in scene.parts) if (p.shape !is Form.Chain && p.shape !is Form.Band) try { model.mesh(p) } catch (e: RuntimeException) {
                 bad += Issue("shape", name(p), "this shape cannot be made: ${short(e)}. An outline must not cross or touch itself, and holes must lie inside it, apart from each other")
             }
-            if (bad.isEmpty()) mechanics(model, bad)
-            if (bad.isNotEmpty()) SceneResult.Bad(bad) else SceneResult.Ok(scene, model)
+            if (bad.isNotEmpty()) return SceneResult.Bad(bad)
+            mechanics(model, bad)
+            if (bad.isNotEmpty()) SceneResult.Bad(bad, model) else SceneResult.Ok(scene, model)
         } catch (e: RuntimeException) {
             // a shape the workshop cannot make, for example an outline that crosses itself
             SceneResult.Bad(bad + Issue("shape", "$", "the scene cannot be built: ${short(e)}"))
@@ -228,7 +233,7 @@ object SceneCheck {
                 is Motion.Pushed -> {
                     val axis = SceneModel.axis(v.axis)
                     val side = samples(m) { state -> (m.point(v.by, state) - p.at.v3()).let { d -> (d - axis * d.dot(axis)).length() } }.max()
-                    if (side > v.length * 0.8f) say("rod", p, "the pin swings %.1f mm to the side, too far for a length of ${v.length}".format(side))
+                    if (side > v.length * 0.8f) say("reach", p, "the pin swings %.1f mm to the side, too far for a length of ${v.length}".format(side))
                 }
                 is Motion.Chained -> for (c in v.by) if (!m.runsOver(p.id, c)) { say("chain", p, "chain \"$c\" does not run over it or over a sprocket that stands on it"); break }
                 else -> Unit

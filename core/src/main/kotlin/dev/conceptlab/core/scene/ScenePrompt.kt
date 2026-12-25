@@ -41,26 +41,27 @@ $example
 }
 
 sealed interface Made {
-    data class Ok(val scene: Scene, val model: SceneModel, val attempts: Int) : Made
+    /** [text] is the answer as it came. */
+    data class Ok(val scene: Scene, val model: SceneModel, val attempts: Int, val text: String) : Made
     data class Failed(val reason: String, val issues: List<Issue>) : Made
 }
 
-/** Asks, checks, sends the faults back, at most [repairs] times. A scene that never passes is reported and never drawn. */
+/** Asks, checks, sends the faults back, at most [repairs] times. A scene that never passes is reported and never becomes a machine to work with. */
 class SceneMaker(private val client: ModelClient, private val system: String, private val repairs: Int = 2) {
-    fun make(topic: String, progress: (attempt: Int, faults: Int) -> Unit = { _, _ -> }): Made {
+    fun make(topic: String, progress: (attempt: Int, refused: SceneResult.Bad?) -> Unit = { _, _ -> }): Made {
         val clean = topic.trim()
         if (clean.isEmpty()) return Made.Failed("Type something you want to understand.", emptyList())
         if (clean.length > ScenePrompt.MAX_TOPIC) return Made.Failed("Keep the topic under ${ScenePrompt.MAX_TOPIC} characters.", emptyList())
         val talk = mutableListOf(ChatMessage("user", ScenePrompt.ask(clean)))
-        var last = emptyList<Issue>()
+        var refused: SceneResult.Bad? = null
         for (attempt in 1..repairs + 1) {
-            progress(attempt, last.size)
-            val reply = try { client.complete(system, talk) } catch (e: ModelException) { return Made.Failed(e.message ?: "The model request failed.", last) }
+            progress(attempt, refused)
+            val reply = try { client.complete(system, talk) } catch (e: ModelException) { return Made.Failed(e.message ?: "The model request failed.", refused?.issues.orEmpty()) }
             when (val r = SceneCheck.read(reply)) {
-                is SceneResult.Ok -> return Made.Ok(r.scene, r.model, attempt)
-                is SceneResult.Bad -> { last = r.issues; talk += ChatMessage("assistant", reply); talk += ChatMessage("user", ScenePrompt.repair(r.issues)) }
+                is SceneResult.Ok -> return Made.Ok(r.scene, r.model, attempt, reply)
+                is SceneResult.Bad -> { refused = r; talk += ChatMessage("assistant", reply); talk += ChatMessage("user", ScenePrompt.repair(r.issues)) }
             }
         }
-        return Made.Failed("Claude's machine would not have worked, not even after two corrections. So it was not built.", last)
+        return Made.Failed("Claude's machine would not have worked, not even after two corrections. So it was not built.", refused?.issues.orEmpty())
     }
 }

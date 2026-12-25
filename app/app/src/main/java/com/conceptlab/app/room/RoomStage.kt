@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,6 +29,7 @@ import com.conceptlab.app.ask.Asking
 import com.conceptlab.app.engine.EngineExhibit
 import com.conceptlab.app.lock.LockExhibit
 import com.conceptlab.app.watch.WatchExhibit
+import com.pico.spatial.tracking.hmd.HMDTrackingProvider
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
@@ -47,13 +49,16 @@ import dev.conceptlab.core.shape.Mesh
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.V3
 import dev.conceptlab.core.watch.WatchShapes
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush", "knock", "thud") + (60..84).map { "note$it" }
 
-private const val PLACES = 10
+private const val PLACES = 11
 private const val BACK = "Back to the table"
 
 /** Said on the first card of a scene that ships with the app. */
@@ -78,40 +83,84 @@ fun RoomStage() {
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf<ModelClient?>(null) }
 
+    // the question that is being worked on; an answer to an older one is not used
+    var turn by remember { mutableIntStateOf(0) }
+    var refused by remember { mutableStateOf<SceneExhibit?>(null) }
+
+    fun clear() { val r = room ?: return; refused?.let { e -> val on = r.shown === e; r.remove(e); if (on) r.open(r.exhibits.firstOrNull { it is AskExhibit }) }; refused = null; names = r.exhibits }
+
+    fun stop() {
+        turn++; running?.cancel(); running = null
+        asking = Asking.Idle
+        room?.exhibits?.filterIsInstance<AskExhibit>()?.forEach { it.named = -1 }
+        clear()
+    }
+
     /** Asks, waits, checks, and puts the answer on the table. Shapes are worked out beside the main thread. */
     fun build(question: String, live: Boolean, client: (heard: (String) -> Unit) -> ModelClient) {
         val r = room ?: return
         val dome = r.exhibits.filterIsInstance<AskExhibit>().firstOrNull() ?: return
         if (asking is Asking.Working) return
-        fun now(a: Asking.Working) = scope.launch { if (asking is Asking.Working) { asking = a; dome.named = a.parts } }
-        asking = Asking.Working(question, live, 0, 1, 0); dome.named = 0
+        val mine = ++turn
+        fun now(a: Asking.Working) = scope.launch { if (mine == turn && asking is Asking.Working) { asking = a; dome.named = a.parts } }
+
+        /** An answer whose mechanics are wrong is shown as it stands, until its correction comes. */
+        suspend fun show(bad: SceneResult.Bad) {
+            val model = bad.model ?: return
+            try {
+                val kit = withContext(Dispatchers.Default) { SceneKit(model).also { r.shop.prepare(SceneExhibit.meshes(it)) } }
+                if (mine != turn || asking !is Asking.Working) return
+                val ids = bad.issues.mapNotNull { it.part }.filter { it in model.byId }.toSet()
+                val said = "The check found: ${bad.issues.map { it.plain }.distinct().take(2).joinToString(", and ")}." + (if (ids.isEmpty()) "" else " To blame, in red: ${ids.take(3).joinToString(", ") { model.byId.getValue(it).name.lowercase() }}.")
+                clear()
+                val e = SceneExhibit(r.shop, kit, "Refused", "", "refused_$mine", SceneExhibit.Fault(ids, Words("This would not work", said, small = "The fault goes back to Claude in words. Its correction is on the way.")))
+                refused = e; r.add(e); names = r.exhibits
+                if (r.shown === dome) r.open(e)
+                Log.i(TAG, "refused: ${bad.issues.first().message}")
+            } catch (e: RuntimeException) { Log.w(TAG, "a refused answer cannot be shown: ${e.javaClass.simpleName}") }
+        }
+
+        Log.i(TAG, "asking"); asking = Asking.Working(question, live, 0, 1, emptyList()); dome.named = 0
         scope.launch {
-            var turn = Asking.Working(question, live, 0, 1, 0)
+            var step = Asking.Working(question, live, 0, 1, emptyList())
             val made = withContext(Dispatchers.IO) {
-                val hear = { text: String -> Regex("\"shape\"").findAll(text).count().let { n -> if (n != turn.parts) { turn = turn.copy(parts = n); now(turn) } } }
+                val hear = { text: String -> Regex("\"shape\"").findAll(text).count().let { n -> if (n != step.parts) { step = step.copy(parts = n); now(step) } } }
                 val system = ScenePrompt.system(ctx.read("FORMAT.md"), ctx.read("example-pump.json"))
-                try { SceneMaker(client(hear).also { running = it }, system).make(question) { attempt, faults -> turn = Asking.Working(question, live, 0, attempt, faults); now(turn) } } catch (e: RuntimeException) {
+                try {
+                    SceneMaker(client(hear).also { running = it }, system).make(question) { attempt, bad ->
+                        step = Asking.Working(question, live, 0, attempt, bad?.issues.orEmpty().map { it.plain }.distinct().take(3)); now(step)
+                        if (bad != null) scope.launch { show(bad) }
+                    }
+                } catch (e: RuntimeException) {
                     // no message of the error: it could hold what the player typed
                     Log.e(TAG, "building failed: ${e.javaClass.simpleName} at ${e.stackTrace.firstOrNull()}"); Made.Failed("Something went wrong while building it. Try again.", emptyList())
                 }
             }
-            // stopped by the player: nothing to show
-            val stopped = running == null
+            if (mine != turn) return@launch
             running = null
             when (made) {
-                is Made.Failed -> if (stopped) { asking = Asking.Idle; dome.named = -1 } else { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.map { it.plain }.distinct().take(3)) { build(question, live, client) }; dome.named = -1 }
+                is Made.Failed -> {
+                    Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults")
+                    asking = Asking.Failed(question, made.reason, made.issues.map { it.plain }.distinct().take(3), live) { if (live) key.let { k -> build(question, true) { AnthropicClient(k, heard = it) } } else build(question, false, client) }
+                    dome.named = -1
+                    clear()
+                }
                 is Made.Ok -> {
                     val kit = withContext(Dispatchers.Default) { SceneKit(made.model).also { r.shop.prepare(SceneExhibit.meshes(it)) } }
+                    if (mine != turn) return@launch
+                    val times = if (made.attempts == 1) null else "corrected ${if (made.attempts == 2) "once" else "twice"}"
                     val e = SceneExhibit(
                         r.shop, kit, if (live) "Your question" else "Designed by Claude",
-                        (if (live) "Built live by Claude for your question" + (if (made.attempts > 1) ", corrected ${if (made.attempts == 2) "once" else "twice"}." else ".") else RECORDED) + " Checked: ${made.model.proof}.",
+                        (if (live) "Built live by Claude for your question${times?.let { ", $it" } ?: ""}." else if (times == null) RECORDED else "A recorded answer by Claude, $times.") + " Checked: ${made.model.proof}.",
                         "made_${made.scene.id}_${System.nanoTime() % 100_000}")
                     r.exhibits.filter { it.id.startsWith("made_") && it !== r.shown }.dropLast(KEEP - 1).forEach(r::remove)
                     r.add(e)
                     Log.i(TAG, "asked: ${made.scene.title}, ${made.attempts} attempts")
-                    asking = Asking.Idle; dome.named = -1; if (live) topic = ""
+                    asking = Asking.Idle; dome.named = -1
                     // he may be looking at something else: then it waits on the table
-                    if (r.shown === dome) r.open(e)
+                    if (r.shown === dome || (r.shown != null && r.shown === refused)) r.open(e)
+                    clear()
+                    if (live) { topic = ""; withContext(Dispatchers.IO) { ctx.keep(made.text) } }
                 }
             }
             names = r.exhibits
@@ -155,7 +204,7 @@ fun RoomStage() {
         attachments = {
             AttachmentPanel(id = "card") { if (!atDome) Card(said, controls) }
             AttachmentPanel(id = "ask") {
-                if (atDome) Box(Modifier.width(420.dp).plate()) { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { running?.cancel(); running = null }, { room?.open(null) }) }
+                if (atDome) Box(Modifier.width(420.dp).plate()) { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { if ((asking as? Asking.Failed)?.live != true) topic = ""; asking = Asking.Idle }, { stop() }, { room?.open(null) }) }
             }
             for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it, names.count { n -> n.note != null }) } }
         },
@@ -178,9 +227,28 @@ fun RoomStage() {
         bring("lock", { LockShapes.all() }, { k -> k.map { (n, m) -> m to Workshop.tileOf(when (n) { "plate", "cabinet" -> Finish.WOOD; "housing_cut" -> Finish.BRONZE_CUT; else -> Finish.BRASS }) } }) { LockExhibit(r.shop, it) }
         bring("engine", { EngineShapes.Kit() }, { k -> k.parts.flatMap { it.pieces }.map { it.mesh to Workshop.tileOf(it.finish) } + (k.quarters + k.column + k.gable + k.molecule).map { it to Workshop.TILE } }) { EngineExhibit(r.shop, it) }
         bring("watch", { WatchShapes.Kit() }, { k -> k.parts.values.flatten().map { it.mesh to Workshop.tileOf(it.finish) } + (k.coils + k.hairs).map { it to Workshop.TILE } }) { WatchExhibit(r.shop, it) }
-        for (name in listOf("steam", "heart", "musicbox")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Designed by Claude", RECORDED) }
+        for (name in listOf("steam", "windmill", "musicbox")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Designed by Claude", RECORDED) }
         bring("dome", { AskShapes.Kit() }, { k -> (k.bits + k.ring + k.dome + k.knob + k.mark).map { it to Workshop.TILE } + (k.foot to Workshop.tileOf(Finish.WOOD)) }) { AskExhibit(r.shop, it) }
+        // what Claude built for him before is still his
+        for (f in ctx.kept()) try {
+            val model = withContext(Dispatchers.Default) { (SceneCheck.read(f.readText()) as? SceneResult.Ok)?.model } ?: continue
+            bring("kept", { SceneKit(model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Your question", "Built by Claude for a question you asked before.", "made_${f.nameWithoutExtension}") }
+        } catch (e: RuntimeException) { Log.w(TAG, "a kept machine is left out: ${e.javaClass.simpleName}") }
         Log.i(TAG, "room built in ${(System.nanoTime() - t0) / 1_000_000} ms")
+    }
+
+    // how high are his eyes? Without an answer the table stays where a standing player finds it
+    LaunchedEffect(room) {
+        val r = room ?: return@LaunchedEffect
+        val head = HMDTrackingProvider()
+        try {
+            Log.i(TAG, "head: ${head.start()}")
+            for (i in 1..40) {
+                val y = head.latestData.hmdPose.position.y
+                if (y > 0.8f) { r.suit(y); break }
+                delay(100)
+            }
+        } catch (e: RuntimeException) { Log.w(TAG, "no head height: ${e.javaClass.simpleName}") } finally { runCatching { head.stop() } }
     }
 
     LaunchedEffect(room) {
@@ -190,6 +258,7 @@ fun RoomStage() {
         var frames = 0
         var worst = 0L
         var clock = 0f
+        var buttons: Pair<List<String>, Exhibit?>? = null
         while (true) withFrameNanos { now ->
             frames++
             worst = maxOf(worst, now - last)
@@ -212,10 +281,13 @@ fun RoomStage() {
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
             r.cards["card"]?.show(w != null && !atDome, r.shown, r.table, dt)
             r.cards["ask"]?.show(atDome, r.shown, r.table, dt)
-            controls = r.shown?.let { it.controls + (BACK to { r.open(null) }) } ?: emptyList()
+            // the buttons look up what to do when they are pressed: a new list only when their names change
+            val mine = r.shown?.controls
+            val same = (mine?.map { it.first }?.plus(BACK) ?: emptyList<String>()) to r.shown
+            if (same != buttons) { buttons = same; controls = mine?.plus(BACK to { r.open(null) }) ?: emptyList() }
         }
     }
-    DisposableEffect(Unit) { onDispose { running?.cancel(); room?.close(); room = null } }
+    DisposableEffect(Unit) { onDispose { turn++; running?.cancel(); room?.close(); room = null } }
 }
 
 // The view's own pixels, measured on the emulator from hits on things whose place is known: how many make a metre, and which pixel lies
@@ -224,6 +296,12 @@ private const val PER_METRE = 2500f
 private const val VIEW_X = 1280f
 private const val VIEW_Y = -3405f + 1.65f * PER_METRE
 private const val VIEW_Z = -0.256f
+
+/** Answers to the player's own questions, as they came; the last ones stay from one visit to the next. */
+private fun Context.kept(): List<File> = File(filesDir, "made").listFiles().orEmpty().sortedBy { it.name }
+private fun Context.keep(text: String) {
+    try { File(filesDir, "made").also { it.mkdirs() }.let { File(it, "${System.currentTimeMillis()}.json").writeText(text) }; kept().dropLast(KEEP).forEach { it.delete() } } catch (e: IOException) { Log.w(TAG, "not kept: ${e.javaClass.simpleName}") }
+}
 
 private fun Context.read(asset: String) = assets.open(asset).bufferedReader().use { it.readText() }
 

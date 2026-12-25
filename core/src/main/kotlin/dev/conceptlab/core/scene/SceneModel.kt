@@ -291,6 +291,7 @@ class SceneModel(val scene: Scene) {
         fun n(count: Int, one: String, many: String) = if (count == 0) null else if (count == 1) one else "$count $many"
         listOfNotNull(
             n(scene.parts.count { it.move is Motion.Meshed }, "its gears mesh", "gears mesh"),
+            if (scene.parts.count { it.shape is Form.Gear } > 1 && scene.parts.none { it.move is Motion.Meshed }) "gears that touch run together" else null,
             n(scene.parts.count { it.shape is Form.Chain }, "its chain fits", "chains fit"),
             n(scene.parts.count { it.move is Motion.Rod && it.shape !is Form.Spring }, "its rod keeps its length", "rods keep their length"),
             n(scene.parts.count { it.inside != null }, "one part stays in its housing", "parts stay in their housing"),
