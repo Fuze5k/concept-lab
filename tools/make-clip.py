@@ -43,7 +43,7 @@ frames = [float(v.strip(b",")) for v in run("ffprobe", "-v", "error", "-select_s
                                 "csv=p=0", str(take)).split()]
 
 # Where the recording starts on the guest's clock: the room blinks at "mark", seen in a patch of the back wall.
-raw = run("ffmpeg", "-v", "error", "-i", str(take), "-fps_mode", "passthrough", "-vf", "crop=iw*0.10:ih*0.05:iw*0.45:ih*0.33,scale=1:1,format=gray", "-f", "rawvideo", "-")
+raw = run("ffmpeg", "-v", "error", "-i", str(take), "-fps_mode", "passthrough", "-vf", "crop=iw*0.08:ih*0.05:iw*0.63:ih*0.30,scale=1:1,format=gray", "-f", "rawvideo", "-")
 dark_log = next(epoch(l) for l in log if l.endswith(": mark"))
 start_guess = float(take.with_suffix(".start").read_text())
 near = [i for i, f in enumerate(frames[:len(raw)]) if abs(start_guess + f - dark_log) < 12]

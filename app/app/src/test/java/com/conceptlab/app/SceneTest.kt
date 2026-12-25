@@ -4,6 +4,8 @@ import dev.conceptlab.core.AnthropicClient
 import dev.conceptlab.core.ChatMessage
 import dev.conceptlab.core.ModelClient
 import dev.conceptlab.core.ModelException
+import dev.conceptlab.core.scene.Scene
+import dev.conceptlab.core.scene.Motion
 import dev.conceptlab.core.scene.Made
 import dev.conceptlab.core.scene.SceneCheck
 import dev.conceptlab.core.scene.SceneMaker
@@ -320,6 +322,27 @@ class SceneTest {
         assertTrue(player.following, "after most of a turn the light goes")
         repeat(400) { player.advance(0.016f) }
         assertTrue(!player.following, "and ends")
+    }
+
+    // Risk: two gears that touch and turn by two timetables of their own pass as a mechanism, or a gear that lies flat tumbles.
+    @Test
+    fun gearsThatTouchRunTogetherWhereverTheirAxlePoints() {
+        val box = File("../../spec/measured/gearbox-2.json").readText()
+        assertTrue(SceneCheck.read(box) is SceneResult.Ok)
+        // the lay shaft a tenth faster than its gears allow
+        val parts = kotlinx.serialization.json.Json.decodeFromString(Scene.serializer(), box)
+        val wrong = parts.copy(parts = parts.parts.map { p -> if (p.id != "lay_shaft") p else p.copy(move = when (val m = p.move) {
+            is Motion.Keys -> m.copy(keys = m.keys.map { k -> k.copy(turn = k.turn.map { it * 1.1f }) })
+            is Motion.Turns -> m.copy(degrees = m.degrees * 1.1f)
+            else -> m
+        }) })
+        val said = (SceneCheck.read(kotlinx.serialization.json.Json.encodeToString(Scene.serializer(), wrong)) as SceneResult.Bad).issues
+        assertTrue(said.any { it.code == "gears" && "do not run together" in it.message }, said.toString())
+        // the windmill's gears lie flat: they stay flat, and their teeth go the same way where they meet
+        val mill = model(File("../../spec/measured/windmill-1.json").readText())
+        var state = mill.start()
+        val nut = mill.items.first { it.part.id == "stone_nut" }.index
+        for (n in 1..50) { state = mill.move(state, n * 0.03f, 0); val up = mill.poses(state)[nut].turn.turn(dev.conceptlab.core.shape.V3(0f, 0f, 1f)); assertTrue(kotlin.math.abs(up.y) > 0.999f, "$n $up") }
     }
 
     // Risk: a sound at a moment when its part stands still, one that is heard twice or not at all, or on the way back.

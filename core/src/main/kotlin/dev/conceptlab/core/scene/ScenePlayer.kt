@@ -28,6 +28,10 @@ class ScenePlayer(val model: SceneModel) {
     /** How far the blood, the steam or the water has gone, in seconds of a machine that runs by itself. It moves only when the machine does. */
     var flowed = 0f; private set
 
+    /** The same for each flow by itself: one that waits behind a shut valve stands still. */
+    fun flowed(id: String) = flows[id] ?: 0f
+    private val flows = HashMap<String, Float>()
+
     /** Seconds in this step: what is named in it shines at first. */
     var time = 0f; private set
 
@@ -79,7 +83,7 @@ class ScenePlayer(val model: SceneModel) {
     private var back = false
     private var rest = 0f
 
-    fun reset() { whole = true; flowed = 0f; state = model.start(); mode = Mode.RUNNING; time = 0f; fresh = true; speed = 0f; back = false; rest = 0f; taken = null; light = -1f; shown = false; byHand = 0f; sounds.clear(); voices.clear(); struck.clear() }
+    fun reset() { whole = true; flowed = 0f; flows.clear(); state = model.start(); mode = Mode.RUNNING; time = 0f; fresh = true; speed = 0f; back = false; rest = 0f; taken = null; light = -1f; shown = false; byHand = 0f; sounds.clear(); voices.clear(); struck.clear() }
 
     fun go(to: Int) {
         if (to !in scene.steps.indices || (to == step && !whole)) return
@@ -149,6 +153,7 @@ class ScenePlayer(val model: SceneModel) {
         }
         state = model.move(state, u, step)
         flowed += abs(u - before) * drive.seconds
+        for (f in scene.flows) if (f.runs(u)) flows[f.id] = flowed(f.id) + abs(u - before) * drive.seconds
         for (s in struck) s.setValue(s.value * exp(-dt * 3.2f))
         listen(before, u)
         if (mode == Mode.HAND) {

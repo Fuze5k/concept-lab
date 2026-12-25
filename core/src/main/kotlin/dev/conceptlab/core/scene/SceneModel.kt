@@ -77,7 +77,7 @@ class SceneModel(val scene: Scene) {
             if (depth > 40) return 0f
             when (val m = p.move) {
                 is Motion.Turns -> m.degrees
-                is Motion.Meshed -> -rate(m.with, depth + 1) * teeth(m.with) / teeth(id)
+                is Motion.Meshed -> rate(m.with, depth + 1) * passed(p)
                 is Motion.Chained -> {
                     val chain = m.by.firstOrNull { shown(byId[it], step) } ?: m.by.first()
                     val lead = around(byId.getValue(chain)).first()
@@ -111,7 +111,7 @@ class SceneModel(val scene: Scene) {
                 is Motion.Turns -> m.degrees * (to - from)
                 is Motion.Keys -> key(m, from).second[2] - key(m, to).second[2]
                 is Motion.Swings -> if (m.axis == Axis3.Z) swing(m, from) - swing(m, to) else 0f
-                is Motion.Meshed -> -by(m.with, depth + 1) * teeth(m.with) / teeth(id)
+                is Motion.Meshed -> by(m.with, depth + 1) * passed(p)
                 is Motion.Chained -> {
                     val chain = m.by.firstOrNull { shown(byId[it], step) } ?: m.by.first()
                     val lead = around(byId.getValue(chain)).first()
@@ -151,7 +151,9 @@ class SceneModel(val scene: Scene) {
         val own: Pose = when (val m = p.move) {
             null -> i.spot
             is Motion.Turns -> i.spot.turned(m.axis, (s.angles[p.id] ?: 0f) * (if (m.axis == Axis3.Z) -1 else 1))
-            is Motion.Meshed, is Motion.Chained -> i.spot.turned(Axis3.Z, -(s.angles[p.id] ?: 0f) + (if (m is Motion.Meshed) phase(p) else 0f))
+            // a gear turns round its own axle, wherever that points
+            is Motion.Meshed -> i.spot.copy(turn = i.spot.turn * Q.z(phase(p) - (s.angles[p.id] ?: 0f)))
+            is Motion.Chained -> i.spot.turned(Axis3.Z, -(s.angles[p.id] ?: 0f))
             is Motion.Swings -> i.spot.turned(m.axis, swing(m, s.u - i.late))
             is Motion.Keys -> key(m, s.u - i.late).let { (move, turn) -> Pose(i.spot.move + move, euler(turn) * i.spot.turn) }
             is Motion.Pushed -> {
@@ -191,18 +193,41 @@ class SceneModel(val scene: Scene) {
 
     private fun Pose.turned(a: Axis3, deg: Float) = Pose(move, Q.about(axis(a), deg) * turn, scale)
 
-    /** Turns the driven gear by the part of a tooth that lets it stand in the gaps of its partner. */
+    /** How a part lies while nothing moves. */
+    private fun lies(id: String): Q { var i: Item? = first[id]; var q = Q.NONE; while (i != null) { q = i.spot.turn * q; i = i.parent }; return q }
+
+    /** Where the axle of a wheel points: its own z. */
+    fun axle(id: String): V3 = lies(id).turn(V3(0f, 0f, 1f))
+
+    /** What a meshed gear makes of the turn of its driver. Turns are counted clockwise for the player, and round x and y as those axes go. */
+    private fun passed(p: ScenePart): Float = passes.getOrPut(p.id) {
+        val with = (p.move as Motion.Meshed).with
+        // whose turn the driver takes part in, and round which axis that is counted
+        var b = byId.getValue(with)
+        while (b.move == null && b.on != null) b = byId.getValue(b.on!!)
+        val counted = when (val m = b.move) {
+            is Motion.Turns -> axis(m.axis) * (if (m.axis == Axis3.Z) -1f else 1f)
+            is Motion.Meshed, is Motion.Chained -> axle(b.id) * -1f
+            else -> V3(0f, 0f, -1f)
+        }
+        val a = axle(with)
+        val same = if (a.dot(axle(p.id)) < 0f) -1f else 1f
+        val own = counted.dot(a).let { if (it < 0f) -1f else 1f }
+        own * same * teeth(with) / teeth(p.id)
+    }
+    private val passes = HashMap<String, Float>()
+
+    /** Turns the driven gear by the part of a tooth that lets it stand in the gaps of its partner, round its own axle. */
     private fun phase(p: ScenePart): Float {
         val with = byId.getValue((p.move as Motion.Meshed).with)
-        val a = centre(with.id)
-        val b = centre(p.id)
-        val at = kotlin.math.atan2(b.y - a.y, b.x - a.x) * 180f / PI.toFloat()
-        val za = teeth(with.id)
-        val zb = teeth(p.id)
-        // tooth of a towards b, counted in teeth, plus its own resting phase; b needs a gap there
-        val own = with.turn[2] + (if (with.move is Motion.Meshed) phase(with) else 0f)
-        val fa = ((at - own) * za / 360f).let { it - floor(it) }
-        return (at + 180f) - (0.5f - fa) * 360f / zb - p.turn[2]
+        val qa = lies(with.id) * (if (with.move is Motion.Meshed) Q.z(phase(with)) else Q.NONE)
+        val qb = lies(p.id)
+        val way = centre(p.id) - centre(with.id)
+        fun seen(q: Q, v: V3) = Q(-q.x, -q.y, -q.z, q.w).turn(v).let { kotlin.math.atan2(it.y, it.x) * 180f / PI.toFloat() }
+        // where the teeth meet, counted in teeth of the driver; its partner needs a gap there
+        val fa = (seen(qa, way) * teeth(with.id) / 360f).let { it - floor(it) }
+        val same = axle(with.id).dot(axle(p.id)) > 0f
+        return seen(qb, way * -1f) - (if (same) 0.5f - fa else 0.5f + fa) * 360f / teeth(p.id)
     }
 
     private fun key(m: Motion.Keys, u: Float): Pair<V3, List<Float>> {

@@ -92,7 +92,10 @@ sealed interface Motion {
 }
 
 /** Beads that run along a path in the steps that name it. */
-@Serializable data class SceneFlow(val id: String, val color: String, val path: List<List<Float>>, val beads: Int = 10, val seconds: Float = 3f)
+@Serializable data class SceneFlow(val id: String, val color: String, val path: List<List<Float>>, val beads: Int = 10, val seconds: Float = 3f, val open: List<List<Float>>? = null, val every: Float = 1f) {
+    /** Does it flow while the drive stands at [u]? Without [open] it always does. */
+    fun runs(u: Float) = open == null || (u - kotlin.math.floor(u / every) * every).let { at -> open.any { at >= it[0] && at <= it[1] } }
+}
 
 /** [look] parts shine, [glass] parts turn to glass, [play] is the stretch of u that a sliding drive runs through. */
 @Serializable

@@ -210,8 +210,8 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     }
 
     private fun run(f: Beads) = f.beads.forEachIndexed { n, e ->
-        // it goes on only while the machine moves, and one way only, as valves let it
-        val t = (player.flowed / f.seconds + n / f.beads.size.toFloat()).mod(1f)
+        // it goes on only while the machine moves and the way is open, and one way only, as valves let it
+        val t = (player.flowed(f.id) / f.seconds + n / f.beads.size.toFloat()).mod(1f)
         var left = t * f.length
         var at = f.path.last()
         for ((a, b) in f.path.zipWithNext()) { val l = (b - a).length(); if (left <= l) { at = a + (b - a) * (left / l); break }; left -= l }

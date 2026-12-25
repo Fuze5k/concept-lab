@@ -100,8 +100,9 @@ object Engine {
         580f to Gas(0x8D8781, 0.30f, 0.10f), 700f to Gas(0x8D8781, 0.22f, 0.10f), 720f to Gas(0x4FB4FF, 0.10f, 0.25f),
     )
 
-    fun gas(a: Float): Gas {
-        val at = turn(a)
+    /** Unless it burns the gas only thins out again after the top. */
+    fun gas(a: Float, burns: Boolean = true): Gas {
+        val at = turn(a).let { if (burns || it < SPARK) it else if (it < 540f) (720f - it).coerceIn(180f, SPARK) else 100f }
         val i = shades.indexOfLast { it.first <= at }.coerceAtMost(shades.size - 2)
         val (from, p) = shades[i]
         val (to, q) = shades[i + 1]

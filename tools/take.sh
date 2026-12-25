@@ -10,6 +10,8 @@ out="$1"; slow="${2:-1}"; shift; shift; visit="${*:-lock engine watch}"
 PROP="log=1,speed=$(python3 -c "print(1/$slow)")" "$here/tools/open-app.sh" || exit 1
 for _ in $(seq 1 240); do adb logcat -d -s ConceptLab | grep -q "room built" && break; sleep 1; done
 sleep 4
+# the recorder empties the log, so the places of the things are kept here
+export SHELF="$(adb logcat -d -s ConceptLab | grep ': shelf ' | tail -1 | sed 's/.*: shelf //')"
 hand="$here/tools/hand.py"
 play() {
   t() { sleep "$(python3 -c "print($1*$slow)")"; }
@@ -17,12 +19,12 @@ play() {
   # waits until the app has said something once more than before
   heard() { for _ in $(seq 1 "${3:-300}"); do [ "$(count "$1")" -gt "$2" ] && return 0; sleep 0.15; done; return 1; }
   # a pointer that has rested only wakes up at its first click, so click until the app has heard it
-  click() { local n; n=$(count "$2"); for _ in 1 2 3 4; do python3 "$hand" tap "$1" >/dev/null; for _ in 1 2 3 4 5 6 7 8; do [ "$(count "$2")" -gt "$n" ] && return; sleep 0.15; done; done; echo "not heard: $1"; }
+  click() { local n; n=$(count "$2"); for _ in 1 2 3 4; do python3 "$hand" tap "$1" >/dev/null; for _ in 1 2 3 4 5 6 7 8; do [ "$(count "$2")" -gt "$n" ] && return; sleep 0.15; done; done; echo "not heard: $1"; exit 1; }
   # the card's buttons go by their names: where they stand depends on the text above them
   press() { local n; n=$(count "$2"); for _ in 1 2 3; do "$here/../.tools/node_modules/.bin/pico-cli" interact act --package com.conceptlab.app --device "$ANDROID_SERIAL" --action click --text "$1" --format json >/dev/null 2>&1; heard "$2" "$n" 8 && return; done; echo "not pressed: $1"; }
   # the hand slows down with the scene
   # and is tried again when the app has not felt it
-  drag() { local n; n=$(count "drag from"); for _ in 1 2 3; do python3 "$hand" "$@" >/dev/null; heard "drag from" "$n" 6 && return; done; echo "not felt: $*"; }
+  drag() { local n; n=$(count "drag from"); for _ in 1 2 3; do python3 "$hand" "$@" >/dev/null; heard "drag from" "$n" 6 && return; done; echo "not felt: $*"; exit 1; }
   pull() { drag drag "$1" "$2" "$3" "$4" "$(python3 -c "print($5*$slow)")"; }
   turn() { drag turn "$1" "$2" "$3" "$4" "$(python3 -c "print($5*$slow)")"; }
   adb shell setprop debug.conceptlab "log=1,speed=$(python3 -c "print(1/$slow)"),mark=1"; heard "ConceptLab: mark" 0; t 3

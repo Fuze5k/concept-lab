@@ -110,7 +110,7 @@ object SceneCheck {
         words(s.title, 40, "$.title"); words(s.question, 60, "$.question"); words(s.summary, 200, "$.summary")
         if (s.parts.size !in 4..40) say("$.parts", "needs 4 to 40 parts, has ${s.parts.size}")
         if (s.steps.size !in 3..6) say("$.steps", "needs 3 to 6 steps, has ${s.steps.size}")
-        if (s.flows.size > 5) say("$.flows", "at most 5 flows")
+        if (s.flows.size > 8) say("$.flows", "at most 8 flows")
         val ids = s.parts.map { it.id }
         ids.groupBy { it }.filter { it.value.size > 1 }.keys.forEach { say("$.parts", "the id \"$it\" is used twice") }
         val known = ids.toSet()
@@ -170,6 +170,8 @@ object SceneCheck {
             if (p.id in seen) say("$.parts (${p.id})", "it hangs on itself in a circle")
         }
         s.flows.forEachIndexed { i, f -> rgb(f.color, "$.flows[$i].color", true); if (f.path.size !in 2..24) say("$.flows[$i].path", "2 to 24 points"); f.path.forEach { three(it, "$.flows[$i].path") }
+            f.open?.let { o -> if (o.size !in 1..6 || o.any { it.size != 2 || it[0] >= it[1] || it[0] < 0f || it[1] > f.every }) say("$.flows[$i].open", "1 to 6 stretches [from, to] of u, from smaller than to, between 0 and every") }
+            size(f.every, 0.05f, 100f, "$.flows[$i].every")
             size(f.beads.toFloat(), 1f, 30f, "$.flows[$i].beads"); size(f.seconds, 0.5f, 20f, "$.flows[$i].seconds") }
         if (s.sounds.size > 48) say("$.sounds", "at most 48 sounds")
         s.sounds.forEachIndexed { i, x ->
@@ -206,13 +208,17 @@ object SceneCheck {
             when (val v = p.move) {
                 is Motion.Meshed -> {
                     val a = m.byId.getValue(v.with)
-                    val far = SceneModel.flat(m.centre(a.id), m.centre(p.id))
+                    val axle = m.axle(a.id)
+                    if (abs(axle.dot(m.axle(p.id))) < 0.999f) { say("gears", p, "its axle is not parallel to the axle of \"${a.id}\": only gears with parallel axles can mesh here"); continue }
+                    val way = m.centre(p.id) - m.centre(a.id)
+                    val aside = way.dot(axle)
+                    val far = (way - axle * aside).length()
                     val want = m.radius(a.id) + m.radius(p.id)
                     if (abs(far - want) > max(0.6f, want * 0.012f)) say("gears", p, "its centre is %.1f mm from \"%s\", but their pitch radii %.1f + %.1f need exactly %.1f mm".format(far, a.id, m.radius(a.id), m.radius(p.id), want))
                     val x = m.radius(a.id) / m.teeth(a.id)
                     val y = m.radius(p.id) / m.teeth(p.id)
                     if (!SceneModel.close(x, y, 0.03f)) say("gears", p, "its teeth do not fit \"${a.id}\": r / teeth is %.3f here and %.3f there; with ${m.teeth(p.id)} teeth it needs r %.1f".format(y, x, x * m.teeth(p.id)))
-                    if (abs(m.centre(a.id).z - m.centre(p.id).z) > (thick(a) + thick(p)) / 2 * 0.6f) say("gears", p, "it lies in another plane than \"${a.id}\" (z ${m.centre(p.id).z} and ${m.centre(a.id).z})")
+                    if (abs(aside) > (thick(a) + thick(p)) / 2 * 0.6f) say("gears", p, "it lies in another plane than \"${a.id}\", %.1f mm further along the axle".format(aside))
                 }
                 is Motion.Rod -> {
                     val lengths = samples(m) { state -> (m.point(v.head, state) - m.point(v.foot, state)).length() }
@@ -244,6 +250,7 @@ object SceneCheck {
             }
         }
         if (bad.isNotEmpty()) return
+        touching(m, bad)
         // a sound is honest: at that moment its part does move
         s.sounds.forEachIndexed { i, x ->
             val p = m.byId.getValue(x.part)
@@ -258,6 +265,47 @@ object SceneCheck {
         }
         standing(m, bad)
         if (m.triangles > MAX_TRIANGLES) bad += Issue("size", "$.parts", "${m.triangles} triangles, at most $MAX_TRIANGLES: fewer copies, teeth or spring turns")
+    }
+
+    /**
+     * Gears that lie in one plane and touch have to run together, whoever turns them: where their teeth meet, both must go the same way at
+     * the same speed. So a plan that turns two wheels by two timetables is found out. Gears at right angles to each other are not looked at.
+     */
+    private fun touching(m: SceneModel, bad: MutableList<Issue>) {
+        val gears = m.items.filter { it.part.shape is Form.Gear }
+        if (gears.size !in 2..40) return
+        val found = HashSet<Set<String>>()
+        for (step in m.scene.steps.indices) for (n in 0 until 40) {
+            val s = m.move(SceneState(0f, step, emptyMap()), n / 40f, step)
+            val from = m.poses(s)
+            val to = m.poses(m.move(s, n / 40f + 0.0015f, step))
+            for (i in gears.indices) for (j in i + 1 until gears.size) {
+                val a = gears[i]
+                val b = gears[j]
+                val pair = setOf(a.part.id, b.part.id)
+                if (pair in found || !m.shown(a, step) || !m.shown(b, step)) continue
+                val pa = from[a.index]
+                val pb = from[b.index]
+                val axle = pa.turn.turn(V3(0f, 0f, 1f))
+                if (abs(axle.dot(pb.turn.turn(V3(0f, 0f, 1f)))) < 0.999f) continue
+                val way = (pb.move - pa.move) * 1000f
+                val aside = way.dot(axle)
+                if (abs(aside) > (thick(a.part) + thick(b.part)) / 2 * 0.8f) continue
+                val across = way - axle * aside
+                val ra = m.radius(a.part.id)
+                val rb = m.radius(b.part.id)
+                // on one axle they may slide into each other
+                if (across.length() < 2f || across.length() > (ra + rb) * 1.015f) continue
+                if (across.length() < (ra + rb) * 0.95f) { found += pair; bad += Issue("gears", name(b.part), "it runs into \"${a.part.id}\" in step ${step + 1}: their centres are %.1f mm apart, their pitch radii are %.1f and %.1f".format(across.length(), ra, rb)); continue }
+                // the same place in both wheels, a moment later
+                val meet = pa.move + across * (0.001f * ra / (ra + rb))
+                fun after(i: Item) = to[i.index].at(Pose(meet).seenFrom(from[i.index]).move) - meet
+                val along = axle.cross(across.unit())
+                val va = after(a).dot(along) * 1000f
+                val vb = after(b).dot(along) * 1000f
+                if (abs(va - vb) > 0.08f * max(abs(va), abs(vb)) + 0.02f) { found += pair; bad += Issue("gears", name(b.part), "its teeth touch \"${a.part.id}\" in step ${step + 1}, but the two do not run together there: let one drive the other with move {\"type\": \"meshed\"}, or turn them by the ratio of their teeth") }
+            }
+        }
     }
 
     /** A part that is said to stay inside a shell really does, in every position, however the shell lies. All seen from the shell. */

@@ -46,6 +46,7 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     private val blaze = shop.blaze()
     private val fire = PointLightComponent(Color4(1f, 0.62f, 0.26f, 1f), 0f, 0.7f)
     private var drawn = Float.NaN
+    private var wasLit = true
 
     init {
         root.addChild(body)
@@ -90,8 +91,8 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
         rim.setEmissiveColor(Workshop.glowing(0xFFC060, 0.40f * ask))
         knobs.setEmissiveColor(Workshop.glowing(0xFF4030, 0.02f + 0.8f * ask))
         val a = machine.angle
-        if (a == drawn) return
-        drawn = a
+        if (a == drawn && machine.started == wasLit) return
+        drawn = a; wasLit = machine.started
         for (m in movers) m.entity.place(m.pose(a))
         paintGas(a)
         for (s in Stroke.entries) {
@@ -101,7 +102,7 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
     }
 
     private fun paintGas(a: Float) {
-        val g = Engine.gas(a)
+        val g = Engine.gas(a, machine.started)
         val c = Workshop.colour(g.rgb)
         val crown = Engine.crown(a)
         column.place(Vector3(0f, crown, 0f), scale = Vector3(1f, Engine.DECK - crown, 1f))
@@ -124,7 +125,7 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
                 molecules[i].components.get(ModelComponent::class.java)?.let { m -> m.materials[0] = when (coat) { 0 -> fresh; 1 -> inside; else -> burnt } }
             }
         }
-        val (run, bright) = Engine.flame(a)
+        val (run, bright) = if (machine.started) Engine.flame(a) else 0f to 0f
         flash.first.enabled = bright > 0.01f
         blaze.first.enabled = bright > 0.01f
         // a white heart that runs out from the plug, and an orange blaze around it
@@ -171,7 +172,7 @@ class EngineExhibit(private val shop: Workshop, kit: EngineShapes.Kit) : Exhibit
         Stroke.EXHAUST -> Words("4  Exhaust", "The right valve opens and the rising piston pushes the burnt gas out.")
     }
 
-    override val dusk get() = 0.14f + 0.62f * Engine.flame(machine.angle).second
+    override val dusk get() = 0.14f + 0.62f * (if (machine.started) Engine.flame(machine.angle).second else 0f)
     override fun taken() { machine.show(); drawn = Float.NaN; tick(0f) }
     override fun rest() { machine.reset(); drawn = Float.NaN; tick(0f) }
 }

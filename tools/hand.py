@@ -4,6 +4,7 @@ Usage: tools/hand.py tap PLACE | tools/hand.py drag PLACE DX DY DZ [seconds] | t
 turn goes round the point X,Y of the room, clockwise. PLACE is a name (key_steel, key_gold, bow, lock...) shelf_ID, mm:X,Y,Z in a scene, or X,Y,Z in metres of the room. The emulator must have been started by tools/emulator.sh."""
 import json
 import math
+import os
 import socket
 import struct
 import subprocess
@@ -49,7 +50,7 @@ def said(what):
 def place_of(name):
     """shelf_NAME: a thing in the library. mm:X,Y,Z: a point of the scene on stage, in the scene's own millimetres."""
     if name.startswith("shelf_"):
-        x, y, z = map(float, dict(x.split("=") for x in said(": shelf ").split())[name[6:]].split(","))
+        x, y, z = map(float, dict(x.split("=") for x in (os.environ.get("SHELF") or said(": shelf ")).split())[name[6:]].split(","))
         return TABLE[0] + x, TABLE[1] + y, TABLE[2] + z
     if name.startswith("mm:"):
         x, y, z = (float(v) / 1000 for v in name[3:].split(","))

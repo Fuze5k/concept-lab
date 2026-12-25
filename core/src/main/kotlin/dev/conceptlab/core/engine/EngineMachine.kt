@@ -110,7 +110,8 @@ class EngineMachine {
         }
         if (dying && standing) dying = false
         if (!started && !dying && (mode == Mode.HAND || speed > 40f) && passed(before, angle, Engine.SPARK)) start()
-        for ((at, s) in EVENTS) if (passed(before, angle, at)) sounds.add(s)
+        // switched off, it neither sparks nor burns; the valves go on
+        for ((at, s) in EVENTS) if (passed(before, angle, at) && (started || s == EngineSound.VALVE)) sounds.add(s)
     }
 
     /** Forward past [at], counted round the 720. */

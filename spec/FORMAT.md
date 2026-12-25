@@ -12,7 +12,7 @@ drawn for you). Everything stays within x -260..260, y 0..460, z -120..120. Good
 axis (negative = the other way); the part itself needs a `keys` motion that does exactly this.
 
 **Top level:** `format` ("conceptlab/2"), `id` (lowercase, - allowed), `title` (max 40 characters), `question` (max 60), `summary` (max 200),
-`drive`, `parts` (4-40), `flows` (0-5, optional), `sounds` (0-48, optional), `steps` (3-6).
+`drive`, `parts` (4-40), `flows` (0-8, optional), `sounds` (0-48, optional), `steps` (3-6).
 
 ## Parts
 `{"id", "name" (max 40), "info" (max 200, shown when the player touches it), "shape", "finish", ...}` and, when needed:
@@ -40,7 +40,7 @@ With `late`, copy n sees u - n*D: one motion becomes a wave through a row. Parts
 ## Motion
 Leave `move` out for anything that stands still or only rides `on` another part.
 - `{"type":"turns","degrees":360,"axis":"z"}` driven by u directly, degrees for each 1 of u, clockwise for the player. The part the player turns has this.
-- `{"type":"meshed","with":GEAR}` a gear driven by a gear. The ratio comes from the teeth. The distance of the centres must be the sum of the two r, and r / teeth must be equal.
+- `{"type":"meshed","with":GEAR}` a gear driven by a gear. The ratio comes from the teeth. The distance of the centres must be the sum of the two r, and r / teeth must be equal. Their axles must be parallel, in any direction. Gears that touch must run together: use this, not two motions of their own.
 - `{"type":"chained","by":[CHAIN,...]}` a sprocket (or the hub it stands on) driven by a chain or belt; with several chains, by the one that exists in the present step. All sprockets of a chain need the same r / teeth and the same z.
 - `{"type":"rod","foot":{"part":ID,"at":[x,y,z]},"head":{"part":ID,"at":[x,y,z]}}` a connecting rod, drawn upright from its own origin, held by two points. It cannot stretch; only a spring can.
 - `{"type":"pushed","by":{"part":ID,"at":[x,y,z]},"length":L,"axis":"y"}` a slider (piston) that moves along its axis only, always L away from the pin. Use the rod's length for L.
@@ -49,6 +49,8 @@ Leave `move` out for anything that stands still or only rides `on` another part.
 
 ## Flows and steps
 Flow: `{"id","color","path":[[x,y,z],...],"beads":10,"seconds":3}`: shining beads that run along a path (water, heat, current, force).
+They move only while the machine moves. What flows only at times, because a valve or a port opens and shuts, needs `"open":[[from,to],...]`, the stretches of u in which it is open (and `"every":P`, 1 if left out): one flow
+for each way, e.g. steam into the left end with `"open":[[0,0.5]]` and into the right end with `"open":[[0.5,1]]`. The stretches must agree with the valves you draw.
 Step: `{"title" (max 40), "text" (max 200), "look":[IDs that shine], "glass":[IDs that turn to glass], "flows":[IDs], "play":[from,to]}`. `play` is required with a sliding drive
 (the stretch of u this step runs through) and forbidden with a turning one.
 
@@ -58,5 +60,5 @@ Step: `{"title" (max 40), "text" (max 200), "look":[IDs that shine], "glass":[ID
 part must be moving there. Whoever turns the crank then plays them himself, fast or slow, forwards or backwards.
 
 ## What is checked
-Gears that do not mesh, chains that do not fit their wheels, rods that would stretch, parts that leave their shell or the space, sounds of parts that do not move, and **parts that hang in the
+Gears that do not mesh or that touch without running together, chains that do not fit their wheels, rods that would stretch, parts that leave their shell or the space, sounds of parts that do not move, and **parts that hang in the
 air**: every part must touch another one that at last stands on y 0. Give each wheel an axle and each axle a frame that reaches the stand.
