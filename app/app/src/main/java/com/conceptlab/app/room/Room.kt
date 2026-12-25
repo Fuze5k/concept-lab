@@ -157,7 +157,7 @@ class Room(val shop: Workshop) {
             val row = slots.filter { (it.exhibit.note != null) == back }
             if (row.isEmpty()) continue
             val widths = row.map { it.exhibit.wide * it.exhibit.size }
-            val long = if (back) 1.10f else 1.24f
+            val long = if (back) 1.06f else 1.07f
             val small = ((long - 0.05f * (row.size - 1)) / widths.sum()).coerceIn(0.16f, if (back) SMALL else 0.35f)
             val gap = ((long - widths.sum() * small) / (row.size - 1).coerceAtLeast(1)).coerceIn(0.02f, if (back) 0.17f else 0.13f)
             var x = -(widths.sum() * small + gap * (row.size - 1)) / 2
@@ -340,7 +340,7 @@ class Room(val shop: Workshop) {
 
     companion object {
         const val TABLE_Y = 1.26f
-        const val TABLE_Z = -1.0f
+        const val TABLE_Z = -1.08f
         /** For someone who sits, and for someone tall. */
         private const val LOWEST = 0.62f
         private const val HIGHEST = 1.50f
@@ -348,7 +348,7 @@ class Room(val shop: Workshop) {
         private const val BASE = "base"
         /** How large a thing may stand on the shelf, as a part of its size on stage. */
         const val SMALL = 0.38f
-        private const val FRONT = 0.050f
+        private const val FRONT = 0.005f
         private const val BEHIND = -0.155f
         const val ASK = "ask"
         private const val KEY_LIGHT = 1500f

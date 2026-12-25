@@ -1,0 +1,59 @@
+{
+ "format": "conceptlab/2",
+ "id": "manual-gearbox",
+ "title": "Manual gearbox",
+ "question": "How does a manual gearbox change gears?",
+ "summary": "All gear pairs stay in mesh. The lever slides a toothed collar that locks one loose gear or the other to the output shaft. Push the knob to the left to go from 1st to 2nd.",
+ "drive": {"kind": "slide", "part": "knob", "axis": "x", "distance": -64, "seconds": 8},
+ "parts": [
+  {"id": "walls", "name": "End walls", "info": "The two ends of the case. The rest of the case is cut away so you can see inside.", "finish": "iron", "at": [-178, 0, 0], "turn": [0, 90, 0], "copies": {"count": 2, "step": [326, 0, 0]}, "shape": {"type": "plate", "thick": 14, "smooth": false, "outline": [[-56, 0], [56, 0], [56, 12], [30, 28], [22, 60], [30, 86], [32, 100], [30, 114], [18, 140], [18, 204], [30, 220], [33, 232], [30, 244], [16, 262], [11, 340], [17, 352], [17, 368], [8, 377], [-8, 377], [-17, 368], [-17, 352], [-11, 340], [-16, 262], [-30, 244], [-33, 232], [-30, 220], [-18, 204], [-18, 140], [-30, 114], [-32, 100], [-30, 86], [-22, 60], [-30, 28], [-56, 12]]}},
+  {"id": "tie", "name": "Tie rod", "info": "Holds the two end walls apart.", "finish": "bronze", "shape": {"type": "tube", "r": 6, "smooth": false, "path": [[-178, 12, -44], [148, 12, -44]]}},
+  {"id": "lay_bearings", "name": "Lower bearings", "info": "The layshaft turns in them.", "finish": "brass", "at": [-178, 100, 0], "turn": [0, 90, 0], "copies": {"count": 2, "step": [326, 0, 0]}, "shape": {"type": "disc", "r": 19, "thick": 20, "hole": 10}},
+  {"id": "main_bearings", "name": "Main bearings", "info": "They carry the input shaft on the left and the output shaft on the right.", "finish": "brass", "at": [-178, 232, 0], "turn": [0, 90, 0], "copies": {"count": 2, "step": [326, 0, 0]}, "shape": {"type": "disc", "r": 19, "thick": 20, "hole": 10}},
+  {"id": "rail_guides", "name": "Rail guides", "info": "The selector rail slides through them.", "finish": "brass", "at": [-178, 360, 0], "turn": [0, 90, 0], "copies": {"count": 2, "step": [326, 0, 0]}, "shape": {"type": "disc", "r": 12, "thick": 20, "hole": 6}},
+
+  {"id": "in_shaft", "name": "Input shaft", "info": "Comes from the engine, through the clutch.", "finish": "steel", "at": [0, 232, 0], "shape": {"type": "tube", "r": 10, "smooth": false, "path": [[-226, 0, 0], [-120, 0, 0]]}, "move": {"type": "keys", "keys": [{"u": 0, "turn": [0, 0, 0]}, {"u": 1, "turn": [2160, 0, 0]}]}},
+  {"id": "in_flange", "name": "Engine side", "info": "Watch its white mark: the engine turns at the same speed all the time.", "finish": "copper", "on": "in_shaft", "at": [-212, 0, 0], "turn": [0, 90, 0], "shape": {"type": "disc", "r": 38, "thick": 10, "hole": 10}},
+  {"id": "in_mark", "name": "Engine mark", "info": "Count its turns and compare them with the mark on the other end.", "finish": "porcelain", "on": "in_shaft", "at": [-220, 30, 0], "shape": {"type": "ball", "r": 8}},
+  {"id": "in_gear", "name": "Input gear", "info": "16 teeth. It always drives the layshaft.", "finish": "gold", "on": "in_shaft", "at": [-130, 0, 0], "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 16, "r": 48, "thick": 22, "hole": 10}},
+
+  {"id": "lay_shaft", "name": "Layshaft", "info": "The lower shaft. Its three gears are fixed to it and always turn together.", "finish": "steel", "at": [0, 100, 0], "shape": {"type": "tube", "r": 10, "smooth": false, "path": [[-180, 0, 0], [150, 0, 0]]}, "move": {"type": "keys", "keys": [{"u": 0, "turn": [0, 0, 0]}, {"u": 1, "turn": [-1234.29, 0, 0]}]}},
+  {"id": "lay_drive", "name": "Driven gear", "info": "28 teeth, turned by the input gear.", "finish": "brass", "on": "lay_shaft", "at": [-130, 0, 0], "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 28, "r": 84, "thick": 22, "hole": 10}},
+  {"id": "lay_second", "name": "Layshaft 2nd gear", "info": "22 teeth. It drives the 2nd gear above.", "finish": "brass", "on": "lay_shaft", "at": [-50, 0, 0], "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 22, "r": 66, "thick": 22, "hole": 10}},
+  {"id": "lay_first", "name": "Layshaft 1st gear", "info": "14 teeth. A small gear driving a big one gives slow speed and strong pull.", "finish": "brass", "on": "lay_shaft", "at": [90, 0, 0], "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 14, "r": 42, "thick": 22, "hole": 10}},
+
+  {"id": "hub_second", "name": "2nd gear bush", "info": "The 2nd gear spins freely around the output shaft on this bush.", "finish": "bronze", "at": [-50, 232, 0], "shape": {"type": "tube", "r": 18, "smooth": false, "path": [[-13, 0, 0], [13, 0, 0]]}, "move": {"type": "keys", "keys": [{"u": 0, "turn": [0, 0, 0]}, {"u": 1, "turn": [1234.29, 0, 0]}]}},
+  {"id": "gear_second", "name": "2nd gear", "info": "22 teeth. Always turning, but loose on the shaft until the collar locks it.", "finish": "brass", "on": "hub_second", "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 22, "r": 66, "thick": 22, "hole": 17}},
+  {"id": "dog_second", "name": "2nd gear dog teeth", "info": "Short teeth on the side of the gear. The collar slides over them.", "finish": "steel", "on": "hub_second", "at": [18, 0, 0], "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 18, "r": 28, "thick": 14, "hole": 17}},
+
+  {"id": "hub_first", "name": "1st gear bush", "info": "The 1st gear spins freely around the output shaft on this bush.", "finish": "bronze", "at": [90, 232, 0], "shape": {"type": "tube", "r": 18, "smooth": false, "path": [[-13, 0, 0], [13, 0, 0]]}, "move": {"type": "keys", "keys": [{"u": 0, "turn": [0, 0, 0]}, {"u": 1, "turn": [576, 0, 0]}]}},
+  {"id": "gear_first", "name": "1st gear", "info": "30 teeth, the biggest wheel. It turns slowly and pulls hard.", "finish": "brass", "on": "hub_first", "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 30, "r": 90, "thick": 22, "hole": 17}},
+  {"id": "dog_first", "name": "1st gear dog teeth", "info": "Short teeth on the side of the gear. The collar slides over them.", "finish": "steel", "on": "hub_first", "at": [-18, 0, 0], "turn": [0, 90, 0], "shape": {"type": "gear", "teeth": 18, "r": 28, "thick": 14, "hole": 17}},
+
+  {"id": "out_shaft", "name": "Output shaft", "info": "Goes to the wheels. Only the collar can pass the drive to it.", "finish": "steel", "at": [0, 232, 0], "shape": {"type": "tube", "r": 9, "smooth": false, "path": [[-118, 0, 0], [196, 0, 0]]}, "move": {"type": "keys", "keys": [{"u": 0, "turn": [0, 0, 0]}, {"u": 0.0625, "turn": [36, 0, 0]}, {"u": 0.125, "turn": [72, 0, 0]}, {"u": 0.1875, "turn": [108, 0, 0]}, {"u": 0.25, "turn": [146, 0, 0]}, {"u": 0.3125, "turn": [188, 0, 0]}, {"u": 0.375, "turn": [234, 0, 0]}, {"u": 0.4375, "turn": [283, 0, 0]}, {"u": 0.5, "turn": [337, 0, 0]}, {"u": 0.5625, "turn": [394, 0, 0]}, {"u": 0.625, "turn": [456, 0, 0]}, {"u": 0.6875, "turn": [521, 0, 0]}, {"u": 0.75, "turn": [590, 0, 0]}, {"u": 0.8125, "turn": [662.86, 0, 0]}, {"u": 0.875, "turn": [740, 0, 0]}, {"u": 0.9375, "turn": [817.14, 0, 0]}, {"u": 1, "turn": [894.29, 0, 0]}]}},
+  {"id": "out_flange", "name": "Wheel side", "info": "Watch its white mark: slow in 1st, more than twice as fast in 2nd.", "finish": "copper", "on": "out_shaft", "at": [184, 0, 0], "turn": [0, 90, 0], "shape": {"type": "disc", "r": 38, "thick": 10, "hole": 9}},
+  {"id": "out_mark", "name": "Wheel mark", "info": "Shows how fast the output turns.", "finish": "porcelain", "on": "out_shaft", "at": [192, 30, 0], "shape": {"type": "ball", "r": 8}},
+
+  {"id": "knob", "name": "Gear knob", "info": "Take it and push it left for 2nd, right for 1st. The middle is neutral.", "finish": "wood", "at": [82, 420, 0], "shape": {"type": "turned", "profile": [[0, -16], [8, -15], [10, -10], [17, -2], [19, 6], [15, 15], [7, 19], [0, 20]]}, "move": {"type": "keys", "keys": [{"u": 0, "move": [0, 0, 0]}, {"u": 1, "move": [-64, 0, 0]}]}},
+  {"id": "stem", "name": "Lever stem", "info": "Carries the movement of your hand down to the rail.", "finish": "steel", "on": "knob", "shape": {"type": "tube", "r": 6, "smooth": false, "path": [[0, -60, 0], [0, -12, 0]]}},
+  {"id": "rail", "name": "Selector rail", "info": "A sliding rod that moves with the knob.", "finish": "steel", "on": "knob", "at": [0, -60, 0], "shape": {"type": "tube", "r": 6, "smooth": false, "path": [[-262, 0, 0], [134, 0, 0]]}},
+  {"id": "pin", "name": "Fork pin", "info": "Fixes the selector fork to the rail.", "finish": "copper", "on": "knob", "at": [0, -60, 0], "shape": {"type": "disc", "r": 9, "thick": 22}},
+  {"id": "fork", "name": "Selector fork", "info": "Sits in the groove of the collar. It pushes the collar sideways while the collar spins.", "finish": "blued", "at": [52, 232, 0], "shape": {"type": "plate", "thick": 12, "smooth": false, "outline": [[-9, 23], [9, 23], [9, 34], [6, 40], [6, 108], [20, 118], [40, 119], [40, 138], [20, 140], [-6, 130], [-6, 40], [-9, 34]]}, "move": {"type": "pushed", "by": {"part": "pin", "at": [0, 0, 0]}, "length": 131.47, "axis": "x"}},
+  {"id": "sleeve", "name": "Dog collar", "info": "Splined to the output shaft: they always turn together, yet the collar can slide along it.", "finish": "enamel", "color": "#D93A2B", "on": "fork", "shape": {"type": "tube", "r": 24, "smooth": false, "path": [[-25, 0, 0], [25, 0, 0]]}, "move": {"type": "keys", "keys": [{"u": 0, "turn": [0, 0, 0]}, {"u": 0.0625, "turn": [36, 0, 0]}, {"u": 0.125, "turn": [72, 0, 0]}, {"u": 0.1875, "turn": [108, 0, 0]}, {"u": 0.25, "turn": [146, 0, 0]}, {"u": 0.3125, "turn": [188, 0, 0]}, {"u": 0.375, "turn": [234, 0, 0]}, {"u": 0.4375, "turn": [283, 0, 0]}, {"u": 0.5, "turn": [337, 0, 0]}, {"u": 0.5625, "turn": [394, 0, 0]}, {"u": 0.625, "turn": [456, 0, 0]}, {"u": 0.6875, "turn": [521, 0, 0]}, {"u": 0.75, "turn": [590, 0, 0]}, {"u": 0.8125, "turn": [662.86, 0, 0]}, {"u": 0.875, "turn": [740, 0, 0]}, {"u": 0.9375, "turn": [817.14, 0, 0]}, {"u": 1, "turn": [894.29, 0, 0]}]}},
+  {"id": "collar_teeth", "name": "Collar teeth", "info": "They slip over the dog teeth of a gear and lock that gear to the shaft.", "finish": "enamel", "color": "#D93A2B", "on": "sleeve", "at": [-18, 0, 0], "turn": [0, 90, 0], "copies": {"count": 2, "step": [36, 0, 0]}, "shape": {"type": "gear", "teeth": 18, "r": 36, "thick": 14, "hole": 23}}
+ ],
+ "flows": [
+  {"id": "power_first", "color": "#FFB020", "path": [[-218, 232, 44], [-130, 232, 52], [-130, 184, 52], [-130, 100, 52], [20, 100, 40], [90, 100, 52], [90, 142, 56], [90, 232, 56], [52, 232, 46], [120, 232, 40], [190, 232, 42]], "beads": 16, "seconds": 4},
+  {"id": "power_second", "color": "#FFB020", "path": [[-218, 232, 44], [-130, 232, 52], [-130, 184, 52], [-130, 100, 52], [-50, 100, 52], [-50, 166, 56], [-50, 232, 56], [-12, 232, 46], [80, 232, 40], [190, 232, 42]], "beads": 16, "seconds": 2}
+ ],
+ "sounds": [
+  {"part": "collar_teeth", "u": 0.1875, "play": "click"},
+  {"part": "collar_teeth", "u": 0.8125, "play": "click"}
+ ],
+ "steps": [
+  {"title": "1st gear", "text": "The red collar grips the big gear. Follow the beads: down to the layshaft, along it, then up through the small and big pair.", "look": ["collar_teeth", "dog_first", "gear_first", "lay_first"], "flows": ["power_first"], "play": [0, 0.1875]},
+  {"title": "Neutral", "text": "The fork pulls the collar off. Both upper gears still spin, but neither is locked to the output shaft, so no drive gets through.", "look": ["fork", "sleeve", "collar_teeth"], "play": [0.1875, 0.5]},
+  {"title": "2nd gear", "text": "The collar slides onto the other gear and locks it. The drive now takes the middle pair and the output turns faster.", "look": ["collar_teeth", "dog_second", "gear_second", "lay_second"], "flows": ["power_second"], "play": [0.5, 1]},
+  {"title": "No gear ever moves sideways", "text": "Every pair stays in mesh. Only the collar slides. Move the knob to and fro and compare the two white marks.", "look": ["knob", "rail", "fork", "in_mark", "out_mark"], "play": [0, 1]}
+ ]
+}

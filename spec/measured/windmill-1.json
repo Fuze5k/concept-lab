@@ -1,0 +1,62 @@
+{
+ "format": "conceptlab/2",
+ "id": "windmill-flour",
+ "title": "Windmill",
+ "question": "How does a windmill grind flour?",
+ "summary": "Turn the sails. Toothed wheels carry the turning round a corner and speed it up until one millstone spins on another and rubs the grain into flour.",
+ "drive": {"kind": "turn", "part": "hub", "seconds": 8},
+ "parts": [
+  {"id": "wall", "name": "Mill tower", "info": "The back half of the mill. The front is sawn away so you can see inside.", "finish": "wood", "at": [0, 0, -105], "shape": {"type": "plate", "thick": 10, "smooth": false, "outline": [[-175, 0], [130, 0], [130, 14], [100, 30], [70, 230], [30, 320], [10, 348], [-20, 368], [-50, 374], [-80, 368], [-110, 348], [-132, 325], [-141, 230], [-162, 30], [-175, 14]], "holes": [{"at": [-105, 95], "r": 24}, {"at": [-105, 240], "r": 12}]}},
+
+  {"id": "cradle", "name": "Windshaft bearings", "info": "One curved iron piece holds the windshaft both behind and in front of the big wheel.", "finish": "iron", "at": [0, 316, 0], "turn": [90, 0, 0], "shape": {"type": "plate", "thick": 10, "smooth": false, "outline": [[-132, -102], [-38, -102], [-38, -74], [-50, -68], [-100, -68], [-110, -63], [-114, -54], [-114, 20], [-108, 34], [-94, 40], [-38, 40], [-38, 56], [-100, 56], [-116, 52], [-127, 42], [-132, 26]]}},
+  {"id": "top_beam", "name": "Upper bearing beam", "info": "Holds the top of the upright shaft.", "finish": "wood", "at": [0, 290, 0], "turn": [90, 0, 0], "shape": {"type": "plate", "thick": 8, "outline": [[-66, -102], [-34, -102], [-38, -26], [-40, -17], [-45, -12], [-50, -11], [-55, -12], [-60, -17], [-62, -26]], "holes": [{"at": [-50, -24], "r": 5}]}},
+  {"id": "low_beam", "name": "Lower bearing beam", "info": "Carries the foot of the upright shaft.", "finish": "wood", "at": [0, 154, 0], "turn": [90, 0, 0], "shape": {"type": "plate", "thick": 8, "outline": [[-66, -102], [-34, -102], [-38, -26], [-40, -17], [-45, -12], [-50, -11], [-55, -12], [-60, -17], [-62, -26]], "holes": [{"at": [-50, -24], "r": 6}]}},
+  {"id": "quant_beam", "name": "Spindle bearing beam", "info": "Keeps the millstone spindle upright.", "finish": "wood", "at": [0, 214, 0], "turn": [90, 0, 0], "shape": {"type": "plate", "thick": 8, "outline": [[22, -102], [54, -102], [50, -26], [48, -17], [43, -12], [38, -11], [33, -12], [28, -17], [26, -26]], "holes": [{"at": [38, -24], "r": 5}]}},
+  {"id": "floor", "name": "Stone floor", "info": "The millstones rest on it. They are very heavy.", "finish": "wood", "at": [0, 76, 0], "turn": [90, 0, 0], "shape": {"type": "plate", "thick": 8, "outline": [[-30, -102], [90, -102], [92, -66], [104, -30], [113, 0], [114, 20], [104, 30], [66, 42], [10, 42], [-14, 32], [-28, 12], [-30, -20]]}},
+  {"id": "legs", "name": "Floor posts", "info": "Two turned posts under the stone floor.", "finish": "wood", "at": [-10, 0, -6], "copies": {"count": 2, "step": [96, 0, 0]}, "shape": {"type": "turned", "profile": [[11, 0], [11, 5], [6, 10], [8, 32], [5, 56], [6, 63], [10, 68], [10, 72]]}},
+
+  {"id": "hub", "name": "Sail hub", "info": "Take it and turn, as the wind would.", "finish": "iron", "at": [-50, 330, 80], "shape": {"type": "disc", "r": 17, "thick": 16}, "move": {"type": "turns", "degrees": 360}},
+  {"id": "windshaft", "name": "Windshaft", "info": "Sails and brake wheel are fixed on this one shaft, so they turn together.", "finish": "steel", "on": "hub", "at": [0, 0, -82], "shape": {"type": "disc", "r": 9, "thick": 188}},
+  {"id": "stocks", "name": "Sail arms", "info": "Four long arms catch the push of the wind.", "finish": "wood", "on": "hub", "at": [0, 0, 9], "copies": {"count": 4, "ring": "z"}, "shape": {"type": "plate", "thick": 6, "outline": [[-5, 6], [5, 6], [4, 60], [2.5, 124], [-2.5, 124], [-4, 60]]}},
+  {"id": "lattice", "name": "Sail frames", "info": "A light ladder that holds the cloth. The sails are set at a slant, so wind pushes them sideways.", "finish": "wood", "on": "hub", "at": [0, 0, 9], "copies": {"count": 4, "ring": "z"}, "shape": {"type": "tube", "r": 1.8, "smooth": false, "path": [[2, 34, 0], [29, 34, 0], [29, 122, 0], [2, 122, 0], [2, 100, 0], [29, 100, 0], [29, 78, 0], [2, 78, 0], [2, 56, 0], [29, 56, 0]]}},
+  {"id": "cloth", "name": "Sail cloth", "info": "More cloth catches more wind.", "finish": "cloth", "color": "#EFE3C2", "on": "hub", "at": [0, 0, 7], "copies": {"count": 4, "ring": "z"}, "shape": {"type": "plate", "thick": 1, "outline": [[3, 38], [18, 40], [20, 80], [18, 119], [2, 119], [3, 80]]}},
+  {"id": "brake_wheel", "name": "Brake wheel", "info": "40 teeth. Its lower edge drives the small wheel under it and turns the motion round a corner.", "finish": "brass", "on": "hub", "at": [0, 0, -80], "shape": {"type": "gear", "teeth": 40, "r": 60, "thick": 10, "hole": 9}},
+
+  {"id": "upright", "name": "Upright shaft", "info": "Takes the turning down through the mill.", "finish": "steel", "at": [-50, 150, -24], "shape": {"type": "turned", "profile": [[4, 0], [6, 2], [6, 130], [5, 133], [5, 147], [3, 148]]}, "move": {"type": "turns", "degrees": 900, "axis": "y"}},
+  {"id": "wallower", "name": "Wallower", "info": "16 teeth against 40: it turns two and a half times for each turn of the sails.", "finish": "gold", "on": "upright", "at": [0, 120, 0], "turn": [90, 0, 0], "shape": {"type": "gear", "teeth": 16, "r": 24, "thick": 14, "hole": 6}},
+  {"id": "great_spur", "name": "Great spur wheel", "info": "A large flat wheel on the upright shaft. It drives the small wheel of the millstone.", "finish": "brass", "on": "upright", "at": [0, 46, 0], "turn": [90, 0, 0], "shape": {"type": "gear", "teeth": 48, "r": 66, "thick": 10, "hole": 6}},
+  {"id": "stone_nut", "name": "Stone nut", "info": "16 teeth against 48: the millstone turns three times faster than the upright shaft.", "finish": "gold", "at": [38, 196, -24], "turn": [90, 0, 0], "shape": {"type": "gear", "teeth": 16, "r": 22, "thick": 14, "hole": 5}, "move": {"type": "meshed", "with": "great_spur"}},
+  {"id": "spindle", "name": "Stone spindle", "info": "Joins the stone nut to the upper millstone.", "finish": "steel", "at": [38, 90, -24], "shape": {"type": "turned", "profile": [[5, 0], [5, 62], [8, 65], [8, 72], [5, 75], [5, 130]]}, "move": {"type": "turns", "degrees": -2700, "axis": "y"}},
+
+  {"id": "bed_stone", "name": "Bed stone", "info": "The lower millstone. It never moves.", "finish": "porcelain", "at": [38, 80, -24], "shape": {"type": "shell", "open": 140, "section": [[5, 0], [54, 0], [54, 24], [5, 24]]}},
+  {"id": "runner", "name": "Runner stone", "info": "The upper millstone. It spins just above the bed stone and crushes the grain between them.", "finish": "enamel", "color": "#C8563A", "on": "spindle", "at": [0, 15.5, 0], "shape": {"type": "shell", "open": 80, "section": [[14, 0], [52, 0], [52, 20], [46, 26], [14, 26]]}},
+  {"id": "rynd", "name": "Iron crossbar", "info": "Fixed across the eye of the runner stone, so the spindle can turn it.", "finish": "iron", "on": "spindle", "at": [0, 42, 0], "turn": [90, 0, 0], "shape": {"type": "plate", "thick": 4, "smooth": true, "outline": [[-19, -3], [-7, -4], [0, -8], [7, -4], [19, -3], [19, 3], [7, 4], [0, 8], [-7, 4], [-19, 3]]}},
+  {"id": "damsel", "name": "Damsel", "info": "Four corners on the spindle. Each one knocks the shoe and shakes a little grain loose.", "finish": "copper", "on": "spindle", "at": [0, 52, 0], "turn": [90, 0, 0], "shape": {"type": "plate", "thick": 12, "outline": [[11, 0], [5, 5], [0, 11], [-5, 5], [-11, 0], [-5, -5], [0, -11], [5, -5]], "holes": [{"at": [0, 0], "r": 5}]}},
+  {"id": "tun", "name": "Stone casing", "info": "A wooden tub round the stones that keeps the flour from flying about.", "finish": "wood", "at": [38, 80, -24], "shape": {"type": "shell", "open": 180, "section": [[57, 0], [62, 0], [62, 4], [60, 6], [60, 40], [62, 42], [62, 46], [57, 46]]}},
+
+  {"id": "hopper_post", "name": "Hopper post", "info": "Holds the hopper over the stones.", "finish": "brass", "at": [106, 80, 14], "shape": {"type": "turned", "profile": [[7, 0], [7, 4], [3.5, 8], [4, 50], [3.5, 88], [5, 92], [2, 96]]}},
+  {"id": "hopper", "name": "Hopper", "info": "The grain waits here.", "finish": "bronze", "at": [88, 156, 12], "shape": {"type": "shell", "open": 160, "section": [[7, 0], [10, 0], [27, 32], [24, 32]]}},
+  {"id": "grain", "name": "Grain", "info": "Whole grains of wheat.", "finish": "enamel", "color": "#E0AE3A", "at": [88, 157, 12], "shape": {"type": "turned", "profile": [[7.5, 0], [19, 21], [10, 25], [0, 28]]}},
+  {"id": "shoe", "name": "Shoe", "info": "A sloping chute under the hopper. Shaken, it trickles grain into the eye of the stone.", "finish": "copper", "shape": {"type": "tube", "r": 4, "smooth": true, "path": [[88, 157, 12], [68, 148, -2], [49, 141, -16]]}, "move": {"type": "keys", "every": 0.0333333, "keys": [{"u": 0}, {"u": 0.0166667, "move": [1.8, 0, -1.4]}, {"u": 0.0333333}]}},
+
+  {"id": "spout", "name": "Flour spout", "info": "Flour thrown out at the rim of the stones slides down here.", "finish": "brass", "shape": {"type": "tube", "r": 7, "smooth": true, "path": [[76, 86, 10], [94, 80, 24], [112, 70, 32], [124, 58, 36]]}},
+  {"id": "sack", "name": "Flour sack", "info": "The finished flour collects here.", "finish": "cloth", "color": "#B98F55", "at": [128, 0, 38], "shape": {"type": "shell", "open": 150, "section": [[0, 0], [24, 0], [29, 10], [29, 40], [22, 52], [25, 58], [22, 58], [19, 52], [26, 40], [26, 10], [22, 3], [0, 3]]}},
+  {"id": "flour", "name": "Flour", "info": "Ground fine between the two stones.", "finish": "porcelain", "at": [128, 3, 38], "shape": {"type": "turned", "profile": [[22, 0], [25.5, 8], [24, 18], [12, 28], [0, 33]]}}
+ ],
+ "flows": [
+  {"id": "wind", "color": "#8FD3FF", "path": [[-190, 372, 118], [-140, 382, 112], [-96, 380, 100], [-70, 392, 90]], "beads": 8, "seconds": 2},
+  {"id": "wheat", "color": "#FFC23D", "path": [[88, 176, 14], [88, 160, 14], [68, 153, 0], [50, 146, -14], [46, 128, -18], [46, 108, -16]], "beads": 9, "seconds": 2},
+  {"id": "meal", "color": "#FFF4D6", "path": [[46, 106, -10], [62, 106, 6], [76, 90, 12], [94, 84, 24], [112, 74, 32], [124, 60, 38], [128, 36, 40]], "beads": 12, "seconds": 2.5}
+ ],
+ "steps": [
+  {"title": "Wind turns the sails", "text": "Wind pushes on the slanted sails. The windshaft turns with them and carries the brake wheel round.", "look": ["stocks", "lattice", "brake_wheel"], "flows": ["wind"]},
+  {"title": "Round the corner", "text": "The bottom of the brake wheel drives the small wallower. A level shaft now turns an upright one.", "look": ["brake_wheel", "wallower", "upright"]},
+  {"title": "Faster and faster", "text": "Big wheel drives small wheel, twice over. One turn of the sails spins the millstone seven and a half times.", "look": ["great_spur", "stone_nut", "spindle"]},
+  {"title": "A little grain at a time", "text": "The damsel on the spinning spindle knocks the shoe. Each knock shakes grain into the hole of the upper stone.", "look": ["shoe", "damsel", "hopper"], "flows": ["wheat"], "glass": ["tun"]},
+  {"title": "Between two stones", "text": "The upper stone turns over the still one. Grain is crushed, works out to the rim as flour and slides into the sack.", "look": ["runner", "bed_stone", "spout"], "flows": ["meal"], "glass": ["tun"]}
+ ],
+ "sounds": [
+  {"part": "shoe", "u": 0.008, "play": "click", "every": 0.1333333},
+  {"part": "brake_wheel", "u": 0.1, "play": "thud", "every": 0.5}
+ ]
+}

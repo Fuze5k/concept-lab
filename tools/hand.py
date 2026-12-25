@@ -15,7 +15,7 @@ import uuid
 # the head and 9 cm above the camera.
 HOME = (-0.032, 1.65, -0.256)
 TAN_HALF = math.tan(math.radians(40))
-TABLE = (0.0, 1.26, -1.0)  # Room.kt; the takes leave the table where it stands
+TABLE = (0.0, 1.26, -1.08)  # Room.kt; the takes leave the table where it stands
 
 
 def lock(x, y, z):
@@ -36,7 +36,7 @@ PLACES = {"key_steel": lock(0.284, 0.0, -0.062), "key_gold": lock(0.386, 0.0, -0
           "dial_power": engine(-0.024, 0.056, 0.140), "dial_exhaust": engine(-0.024, 0.086, 0.125)}
 
 
-PLACES.update({"knob": (TABLE[0] + 0.665, TABLE[1] + 0.045, TABLE[2] + 0.030), "base": (TABLE[0], TABLE[1] + 0.015, TABLE[2] + 0.140)})
+PLACES.update({"knob": (TABLE[0] + 0.612, TABLE[1] + 0.045, TABLE[2] + 0.0), "base": (TABLE[0], TABLE[1] + 0.015, TABLE[2] + 0.140)})
 PLACES.update({"key_top": watch(-0.105, 0.128 + 0.045, 0.04), "balance": watch(0.1168, 0.2231, 0.03), "balance_right": watch(0.1168 + 0.045, 0.2231, 0.03)})
 
 

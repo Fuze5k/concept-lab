@@ -63,7 +63,8 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     private val model = kit.model
     private val scene = model.scene
     val player = ScenePlayer(model)
-    override val name = scene.title
+    // a title may go on after a colon; its label has room for the thing itself
+    override val name = scene.title.substringBefore(":")
     override val root = Entity().named("exhibit_$id")
     override val size = min(1.1f, min(0.50f / (kit.height + SLAB), 0.66f / max(kit.width, 0.40f)))
     override val wide = kit.wide
