@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Puts the demo video together from clips made by make-clip.py: real emulator footage, captions, and a few plain cards.
 Usage: tools/make-video.py STORY.json OUT.mp4   (needs Pillow; never plays anything)
-STORY is a list of pieces: {"clip": FILE, "from": s, "to": s, "say": [[from, to, text], ...]} or {"card": [title, line, ...], "seconds": s, "picture": FILE}.
+STORY is a list of pieces: {"clip": FILE, "from": s, "to": s, "say": [[from, to, text], ...]} or {"card": [title, line, ...], "seconds": s, "picture": FILE, "sound": FILE}; a sound goes on from card to card.
+"pace": 0.5 plays a clip at half its speed.
 Times in "say" count from the beginning of the piece. Paths are relative to the story."""
 import json
 import subprocess
@@ -78,18 +79,21 @@ def run(*a):
 
 
 CODE = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
-parts, total = [], 0.0
+parts, total, heard = [], 0.0, 0.0
 for n, piece in enumerate(json.loads(story_file.read_text())):
     mp4 = tmp / f"{n:02}.mp4"
     if "card" in piece:
         png = tmp / f"{n:02}.png"
         card(png, piece["card"], piece.get("picture"))
         s = piece["seconds"]
-        run("-loop", 1, "-t", s, "-i", png, "-f", "lavfi", "-t", s, "-i", "anullsrc=r=48000:cl=stereo",
+        sound = ["-ss", heard, "-t", s, "-i", base / piece["sound"]] if "sound" in piece else ["-f", "lavfi", "-t", s, "-i", "anullsrc=r=48000:cl=stereo"]
+        heard += s if "sound" in piece else 0
+        run("-loop", 1, "-t", s, "-i", png, *sound,
             "-vf", f"fps={FPS},fade=t=in:d=0.35,fade=t=out:st={s - 0.35}:d=0.35,format=yuv420p", *CODE, mp4)
     else:
-        a, s = piece["from"], piece["to"] - piece["from"]
-        inputs, chain, last = [], [], "[0:v]"
+        a, pace = piece["from"], piece.get("pace", 1)
+        s = (piece["to"] - a) / pace
+        inputs, chain, last = [], [f"[0:v]setpts=(PTS-STARTPTS)/{pace},fps={FPS}[p]"], "[p]"
         for i, (t0, t1, text) in enumerate(piece.get("say", [])):
             png = tmp / f"{n:02}-{i}.png"
             caption(png, text)
@@ -98,7 +102,7 @@ for n, piece in enumerate(json.loads(story_file.read_text())):
             chain.append(f"{last}[c{i}]overlay=0:0:enable='between(t,{t0},{t1})'[v{i}]")
             last = f"[v{i}]"
         chain.append(f"{last}fade=t=in:d=0.2,fade=t=out:st={s - 0.2}:d=0.2,format=yuv420p[v]")
-        run("-ss", a, "-t", s, "-i", base / piece["clip"], *inputs, "-filter_complex", ";".join(chain) + f";[0:a]afade=t=in:d=0.15,afade=t=out:st={s - 0.3}:d=0.3[a]",
+        run("-ss", a, "-t", s * pace, "-i", base / piece["clip"], *inputs, "-filter_complex", ";".join(chain) + f";[0:a]atempo={pace},afade=t=in:d=0.15,afade=t=out:st={s - 0.3}:d=0.3[a]",
             "-map", "[v]", "-map", "[a]", "-t", s, *CODE, mp4)
     print(f"{int(total // 60)}:{total % 60:04.1f}  {piece.get('clip') or piece['card'][0]}  ({s:.1f} s)")
     total += s

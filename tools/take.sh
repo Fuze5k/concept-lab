@@ -38,7 +38,7 @@ play() {
         turn balance_right 0.1752 1.6307 -150 2; t 0.8; click balance "tap on watch_balance"; t 2.4; click balance "tap on watch_balance"; t 2; press "Back to the table" "on stage: library" ;;
       steam) click shelf_steam-locomotive-drive "on stage: steam"; t 5; turn mm:-40,142,-6 -40 92 400 3.6; t 1.5; press "Follow the force" "card null"; t 5; press "Part by part" "card Steam pushes"; t 3; press "Next step" "card Straight"; t 3; press "Back to the table" "on stage: library" ;;
       windmill) click shelf_windmill-flour "on stage: windmill"; t 6; turn mm:-50,420,88 -50 330 400 4; t 3; pull base 0.16 0 0 1.4; t 3; press "Back to the table" "on stage: library" ;;
-      musicbox) click shelf_music-box "on stage: music"; t 8.6; pull mm:208,190,58 0 -0.20 0 3; t 0.4; pull mm:208,170,58 0 0.16 0 2; t 2; press "Back to the table" "on stage: library" ;;
+      musicbox) click shelf_music-box "on stage: music"; t 8.6; pull mm:130,185,45 0 -0.13 0 3; t 0.4; pull mm:130,125,50 0 0.12 0 2; t 2; press "Back to the table" "on stage: library" ;;
       gearbox) click shelf_ask "on stage: ask"; t 1.5; press "Gearbox, corrected once" "ConceptLab: asking"; heard "refused: " 0 900; t 5; heard "asked:" 0 900; t 5; pull mm:50,420,0 -0.07 0 0 2.4; t 2.5; pull mm:20,420,0 0.07 0 0 2; t 2; press "Back to the table" "on stage: library" ;;
       sewing) click shelf_ask "on stage: ask"; t 1.5; press "Sewing machine" "ConceptLab: asking"; heard "asked:" 0 900; t 5; turn mm:135,368,8 135 330 400 3.2; t 4; press "Back to the table" "on stage: library" ;;
       table) t 3; pull knob 0 -0.08 0 1.4; t 1.5; pull 0.612,1.22,-1.08 0 0.09 0 1.4; t 2 ;;

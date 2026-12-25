@@ -40,7 +40,7 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
                     now.attempt > 1 -> "The check refused the last answer. Claude is correcting it, try ${now.attempt} of 3."
                     !now.live && now.parts == 0 -> "A recorded answer, played back faster than it was written."
                     now.parts == 0 -> "Claude is thinking the mechanism through."
-                    else -> "${now.parts} parts so far."
+                    else -> "${now.parts} ${if (now.parts == 1) "part" else "parts"} so far."
                 }, 23)
                 for (f in now.faults) Line("The check found: $f.", 20, color = WRONG)
                 Line("You can go and look at another thing meanwhile.", 19)
