@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,29 +23,19 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.conceptlab.app.ask.AskCard
 import com.conceptlab.app.ask.AskExhibit
-import com.conceptlab.app.ask.Replay
 import com.conceptlab.app.ask.Asking
 import com.conceptlab.app.engine.EngineExhibit
 import com.conceptlab.app.lock.LockExhibit
 import com.conceptlab.app.watch.WatchExhibit
-import com.pico.spatial.ui.design.ButtonChip
-import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
-import com.pico.spatial.ui.foundation.material.backgroundMaterial
-import com.pico.spatial.ui.platform.Material
 import dev.conceptlab.core.AnthropicClient
 import dev.conceptlab.core.ModelClient
 import dev.conceptlab.core.ask.AskShapes
@@ -110,7 +98,7 @@ fun RoomStage() {
                 }
             }
             when (made) {
-                is Made.Failed -> { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.take(2).map { it.path.substringAfterLast(' ') + ": " + it.message.substringBefore(';').take(110) }); dome.named = -1 }
+                is Made.Failed -> { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.take(2).map { it.path.substringAfterLast(' ') + ": " + it.message.substringBefore(';').take(110) }) { build(question, live, client) }; dome.named = -1 }
                 is Made.Ok -> {
                     val kit = withContext(Dispatchers.Default) { SceneKit(made.model).also { r.shop.prepare(SceneExhibit.meshes(it)) } }
                     val e = SceneExhibit(
@@ -173,7 +161,7 @@ fun RoomStage() {
         attachments = {
             AttachmentPanel(id = "card") { if (!atDome) Card(said, words != null, controls) }
             AttachmentPanel(id = "ask") {
-                if (atDome) Plate { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
+                if (atDome) Box(Modifier.width(420.dp).plate()) { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
             }
             for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it, names.size) } }
         },
@@ -223,7 +211,7 @@ fun RoomStage() {
             last = now
             atDome = r.shown is AskExhibit
             Tuning.question(ctx)?.let { (question, client) -> r.open(r.exhibits.last()); build(question, false, client) }
-            val w = r.shown.let { if (it == null) Words("Concept Lab", "Take a thing and see how it works.") else it.words }
+            val w = r.shown.let { if (it == null) Words("Concept Lab", "Pick a machine and work it with your own hand. Missing one? Ask for it under the glass.") else it.words }
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
             controls = r.shown?.let { it.controls + ("Put it back" to { r.open(null) }) } ?: emptyList()
         }
@@ -236,39 +224,29 @@ private const val PER_METRE = 2500f
 private const val MIDDLE_X = 1280f
 private const val MIDDLE_Y = -3405f + (1.65f - Room.TABLE_Y) * PER_METRE
 
-private val HINT = Color(0xFF9A5B12)
-
 private fun Context.read(asset: String) = assets.open(asset).bufferedReader().use { it.readText() }
 
 @Composable
 private fun Label(e: Exhibit, all: Int) = Column(
     // side by side without touching, however many there are
-    Modifier.width((1400 / all.coerceAtLeast(7)).dp).clip(RoundedCornerShape(16.dp)).backgroundMaterial(true, Material.Regular).padding(horizontal = 12.dp, vertical = 10.dp),
+    Modifier.width((1400 / all.coerceAtLeast(7)).dp).plaque(),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    Text(e.name, fontSize = if (e.name.length < 14) 23.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-    e.note?.let { Text(it, fontSize = 15.sp, textAlign = TextAlign.Center) }
+    Engraved(e.name, if (e.name.length < 14) 23 else 18, bold = true)
+    e.note?.let { Engraved(it, 15) }
 }
-
-@Composable
-private fun Plate(inside: @Composable () -> Unit) =
-    Box(Modifier.width(400.dp).clip(RoundedCornerShape(28.dp)).backgroundMaterial(true, Material.Regular).padding(28.dp)) { inside() }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Card(w: Words, visible: Boolean, controls: List<Pair<String, () -> Unit>>) {
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(450))
-    Column(
-        Modifier.width(400.dp).alpha(shown).clip(RoundedCornerShape(28.dp)).backgroundMaterial(true, Material.Regular).padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(w.title, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Text(w.body, fontSize = 23.sp)
-        w.hint?.let { Text(it, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = HINT) }
-        w.small?.let { Text(it, fontSize = 15.sp) }
-        // the way out stands apart from what works the machine
+    Column(Modifier.width(400.dp).alpha(shown).plate(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Line(w.title, 34, bold = true)
+        Line(w.body, 23)
+        w.hint?.let { Line(it, 22, bold = true, color = AMBER) }
+        w.small?.let { Line(it, 15) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((name, act) in controls) ButtonChip(label = { Text(name, fontSize = 19.sp, maxLines = 1) }, onClick = act)
+            for ((name, act) in controls) Chip(name, act = act)
         }
     }
 }

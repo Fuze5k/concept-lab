@@ -110,6 +110,7 @@ class Room(val shop: Workshop) {
         if (e === shown) return
         shown?.let { old -> old.letGo(); old.rest() }
         shown = e
+        if (e != null) met = true
         e?.taken()
         Log.i(TAG, "on stage: ${e?.id ?: "library"} size ${e?.size ?: SMALL}")
     }
@@ -144,9 +145,14 @@ class Room(val shop: Workshop) {
         return null
     }
 
+    /** He has picked something before. */
+    private var met = false
+    private var idle = 0f
+
     private fun settle(dt: Float) {
         val k = 1f - exp(-dt * 5.5f)
-        for (s in slots) {
+        idle += dt
+        for ((i, s) in slots.withIndex()) {
             val on = s.exhibit === shown
             val goal = if (on) V3(0f, 0f, 0f) else s.home
             val size = if (on) s.exhibit.size else if (shown == null) SMALL * s.exhibit.size else 0f
@@ -154,7 +160,9 @@ class Room(val shop: Workshop) {
             s.scale += (size - s.scale) * k
             s.holder.enabled = s.scale > 0.01f
             s.pick.enabled = shown == null
-            s.holder.place(Pose(s.at, scale = V3(s.scale, s.scale, s.scale)))
+            // until he has picked something, one after another hops: take me
+            val hop = if (met || on) 0f else ((idle - i * 0.45f).mod(slots.size * 0.45f + 1.6f) / 0.5f).let { if (it < 1f) 4 * it * (1 - it) else 0f }
+            s.holder.place(Pose(s.at + V3(0f, 0.022f * hop, 0f), scale = (s.scale * (1f + 0.06f * hop)).let { V3(it, it, it) }))
         }
         labels.forEachIndexed { i, l ->
             val s = slots.getOrNull(i)
