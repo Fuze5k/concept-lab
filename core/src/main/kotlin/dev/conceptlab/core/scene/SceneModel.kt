@@ -254,6 +254,7 @@ class SceneModel(val scene: Scene) {
             n(scene.parts.count { it.shape is Form.Chain }, "its chain fits", "chains fit"),
             n(scene.parts.count { it.move is Motion.Rod && it.shape !is Form.Spring }, "its rod keeps its length", "rods keep their length"),
             n(scene.parts.count { it.inside != null }, "one part stays in its housing", "parts stay in their housing"),
+            n(scene.sounds.size, "its sound comes from a part that moves", "sounds come from parts that move"),
             "nothing hangs in the air",
         ).joinToString(", ")
     }

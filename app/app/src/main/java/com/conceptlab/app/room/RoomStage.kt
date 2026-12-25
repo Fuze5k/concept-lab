@@ -2,13 +2,9 @@ package com.conceptlab.app.room
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -22,12 +18,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.conceptlab.app.ask.AskCard
 import com.conceptlab.app.ask.AskExhibit
+import com.conceptlab.app.ask.Chips
 import com.conceptlab.app.ask.Asking
 import com.conceptlab.app.engine.EngineExhibit
 import com.conceptlab.app.lock.LockExhibit
@@ -49,7 +45,6 @@ import dev.conceptlab.core.scene.SceneResult
 import dev.conceptlab.core.shape.Finish
 import dev.conceptlab.core.shape.Mesh
 import dev.conceptlab.core.shape.Pose
-import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
 import dev.conceptlab.core.watch.WatchShapes
 import kotlinx.coroutines.Dispatchers
@@ -59,9 +54,10 @@ import kotlinx.coroutines.withContext
 private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush", "knock", "thud") + (60..84).map { "note$it" }
 
 private const val PLACES = 9
+private const val BACK = "Put it back"
 
 /** Said on the first card of a scene that ships with the app. */
-private const val RECORDED = "A recorded answer: Claude Sonnet 5.6 wrote it on 25 December 2026, unedited."
+private const val RECORDED = "A recorded answer of Claude Sonnet 5.6, unedited."
 
 /** Machines that Claude built in this session: so many stay on the table. */
 private const val KEEP = 2
@@ -150,16 +146,13 @@ fun RoomStage() {
             val t0 = System.nanoTime()
             val r = Room(Workshop())
             content.addEntity(r.root)
-            for (id in listOf("card", "ask")) attachments.entity(id)?.let { card ->
-                card.place(Pose(V3(-0.50f, Room.TABLE_Y + 0.46f, Room.TABLE_Z - 0.12f), Q.y(22f)))
-                content.addEntity(card)
-            }
+            r.cards = listOf("card", "ask").mapNotNull { id -> attachments.entity(id)?.let { content.addEntity(it); it.enabled = false; id to Room.Card(it) } }.toMap()
             r.labels = (0 until PLACES).mapNotNull { attachments.entity("label$it") }.onEach { r.root.addChild(it); it.enabled = false }
             room = r
             Log.i(TAG, "table in ${(System.nanoTime() - t0) / 1_000_000} ms")
         },
         attachments = {
-            AttachmentPanel(id = "card") { if (!atDome) Card(said, words != null, controls) }
+            AttachmentPanel(id = "card") { if (!atDome) Card(said, controls) }
             AttachmentPanel(id = "ask") {
                 if (atDome) Box(Modifier.width(420.dp).plate()) { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
             }
@@ -213,7 +206,9 @@ fun RoomStage() {
             Tuning.question(ctx)?.let { (question, client) -> r.open(r.exhibits.last()); build(question, false, client) }
             val w = r.shown.let { if (it == null) Words("Concept Lab", "Pick a machine and work it with your own hand. Missing one? Ask for it under the glass.") else it.words }
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
-            controls = r.shown?.let { it.controls + ("Put it back" to { r.open(null) }) } ?: emptyList()
+            r.cards["card"]?.show(w != null && !atDome, dt)
+            r.cards["ask"]?.show(atDome, dt)
+            controls = r.shown?.let { it.controls + (BACK to { r.open(null) }) } ?: emptyList()
         }
     }
     DisposableEffect(Unit) { onDispose { room?.close(); room = null } }
@@ -236,17 +231,11 @@ private fun Label(e: Exhibit, all: Int) = Column(
     e.note?.let { Engraved(it, 15) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Card(w: Words, visible: Boolean, controls: List<Pair<String, () -> Unit>>) {
-    val shown by animateFloatAsState(if (visible) 1f else 0f, tween(450))
-    Column(Modifier.width(400.dp).alpha(shown).plate(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Line(w.title, 34, bold = true)
-        Line(w.body, 23)
-        w.hint?.let { Line(it, 22, bold = true, color = AMBER) }
-        w.small?.let { Line(it, 15) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((name, act) in controls) Chip(name, act = act)
-        }
-    }
+private fun Card(w: Words, controls: List<Pair<String, () -> Unit>>) = Column(Modifier.width(400.dp).plate(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Line(w.title, 34, bold = true)
+    Line(w.body, 23)
+    w.hint?.let { Line(it, 22, bold = true, color = AMBER) }
+    w.small?.let { Line(it, 17) }
+    Chips { for ((name, act) in controls) Chip(name, plain = name == BACK, act = act) }
 }

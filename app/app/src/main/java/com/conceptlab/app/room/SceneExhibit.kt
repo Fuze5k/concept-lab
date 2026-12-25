@@ -237,7 +237,7 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
 
     override val words: Words?
         get() = if (player.following) null else asked?.let { Words(it.name, it.info) } ?: scene.steps[player.step].let {
-            Words("${player.step + 1}  ${it.title}", it.text, if (!player.fresh) null else if (scene.drive.kind == DriveKind.TURN) "Take a wheel and turn it" else "Take the ${model.byId.getValue(scene.drive.part).name.lowercase()} and move it", if (player.step == 0) "$origin Checked: ${model.proof}." else null)
+            Words("${player.step + 1}  ${it.title}", it.text, if (!player.fresh) null else "Take the ${model.byId.getValue(scene.drive.part).name.lowercase()} and ${if (scene.drive.kind == DriveKind.TURN) "turn" else "move"} it", if (player.step == 0) "$origin Checked: ${model.proof}." else null)
         }
 
     override val dusk get() = if (player.following) 0.9f else if (scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f

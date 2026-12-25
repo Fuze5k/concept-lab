@@ -72,6 +72,17 @@ class Room(val shop: Workshop) {
         root.addChild(rim)
     }
 
+    /** A card beside the machine. It folds away wholly: an invisible one would still cut a hole into the dusk behind it. */
+    class Card(private val entity: Entity) {
+        private var size = 0f
+        fun show(on: Boolean, dt: Float) {
+            size += ((if (on) 1f else 0f) - size) * (1f - exp(-dt * 9f))
+            entity.enabled = size > 0.03f && Tuning.value("words", 1f) > 0f
+            entity.place(Pose(V3(-0.50f, TABLE_Y + 0.46f, TABLE_Z - 0.12f), Q.y(22f), V3(size, size, 1f)))
+        }
+    }
+    var cards: Map<String, Card> = emptyMap()
+
     /** The little plates in front of the things, one for each place. */
     var labels: List<Entity> = emptyList()
 
@@ -166,7 +177,7 @@ class Room(val shop: Workshop) {
         }
         labels.forEachIndexed { i, l ->
             val s = slots.getOrNull(i)
-            l.enabled = s != null && shown == null && s.scale > 0.24f
+            l.enabled = s != null && shown == null && s.scale > 0.24f && Tuning.value("words", 1f) > 0f
             // each turned a little towards the player's head
             if (s != null) l.place(Pose(V3(s.at.x, 0.030f, 0.150f), Q.y(0.35f * Math.toDegrees(atan2(-s.at.x.toDouble(), -TABLE_Z - 0.15)).toFloat()) * Q.x(-38f)))
         }
