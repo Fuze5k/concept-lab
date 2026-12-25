@@ -13,6 +13,13 @@ object Furniture {
     fun top(): Mesh = slab(WIDTH, DEPTH, 0.20f, THICK, 0.005f)
     fun trim(): Mesh = slab(WIDTH + 0.005f, DEPTH + 0.005f, 0.2025f, 0.006f, 0.0014f).moved(V3(0f, -0.015f, 0f))
 
+    /** The step at the back of the table, for a second row: its foot is at y = 0. */
+    const val STEP = 0.190f
+    private const val STEP_WIDTH = 1.16f
+    private const val STEP_DEPTH = 0.150f
+    fun step(): Mesh = slab(STEP_WIDTH, STEP_DEPTH, 0.030f, STEP, 0.006f).moved(V3(0f, STEP, 0f))
+    fun stepTrim(): Mesh = slab(STEP_WIDTH + 0.005f, STEP_DEPTH + 0.005f, 0.0325f, 0.006f, 0.0014f).moved(V3(0f, STEP - 0.012f, 0f))
+
     /** Two turned legs down to the floor, [drop] metres below the top. */
     fun legs(drop: Float): Mesh {
         val m = Mesh()

@@ -12,7 +12,22 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** One fault: where, and what to do about it, in words that go back to the model. */
-data class Issue(val code: String, val path: String, val message: String)
+data class Issue(val code: String, val path: String, val message: String) {
+    /** The same for the player, without numbers. */
+    val plain: String get() = when (code) {
+        "gears" -> "two gears do not mesh"
+        "chain" -> "a chain does not fit its wheels"
+        "rod" -> "a rod would have to stretch"
+        "inside" -> "a part would leave its housing"
+        "drive" -> "nothing moves under the hand"
+        "sound" -> "something would sound without moving"
+        "size" -> "it has too many parts"
+        "floating" -> "a part hangs in the air"
+        "space" -> "it is too large for the table"
+        "shape" -> "a part has a shape that cannot be cut"
+        else -> "the plan has mistakes in it"
+    }
+}
 
 sealed interface SceneResult {
     data class Ok(val scene: Scene, val model: SceneModel) : SceneResult

@@ -1,6 +1,7 @@
 package com.conceptlab.app.room
 
 import android.content.Context
+import android.util.Log
 import com.conceptlab.app.ask.Replay
 import dev.conceptlab.core.ModelClient
 
@@ -34,7 +35,8 @@ internal object Tuning {
         val name = once("ask") ?: return null
         Replay.entries.firstOrNull { it.name == name }?.let { r -> return r.question to { heard -> r.client(ctx, heard) } }
         val text = ctx.assets.open("replies/bicycle.json").bufferedReader().use { it.readText() }.replaceFirst("\"teeth\": 16", "\"teeth\": 15")
-        return "How does a broken machine work?" to { heard -> ModelClient { _, _ -> for (i in 1..30) { Thread.sleep(90); heard(text.take(text.length * i / 30)) }; text } }
+        Log.i("ConceptLab", "test hook: broken on purpose")
+        return "How do the gears of a bicycle work?" to { heard -> ModelClient { _, _ -> for (i in 1..30) { Thread.sleep(90); heard(text.take(text.length * i / 30)) }; text } }
     }
 
     /** A command, given out once. */

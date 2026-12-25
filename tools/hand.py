@@ -48,7 +48,8 @@ def said(what):
 def place_of(name):
     """shelf_NAME: a thing in the library. mm:X,Y,Z: a point of the scene on stage, in the scene's own millimetres."""
     if name.startswith("shelf_"):
-        return float(dict(x.split("=") for x in said(": shelf ").split())[name[6:]]), 1.33, -0.98
+        x, y, z = map(float, dict(x.split("=") for x in said(": shelf ").split())[name[6:]].split(","))
+        return TABLE[0] + x, TABLE[1] + y, TABLE[2] + z
     if name.startswith("mm:"):
         x, y, z = (float(v) / 1000 for v in name[3:].split(","))
         k = float(said(" size "))

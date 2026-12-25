@@ -230,14 +230,17 @@ class SceneExhibit(private val shop: Workshop, private val kit: SceneKit, overri
     override val controls: List<Pair<String, () -> Unit>>
         get() = listOfNotNull(
             if (player.step > 0) "Back" to { asked = null; player.go(player.step - 1) } else null,
-            if (player.step < scene.steps.lastIndex) "Next" to { asked = null; player.go(player.step + 1) } else null,
-            (if (player.mode == ScenePlayer.Mode.RUNNING) "Stop" else "Let it run") to { player.runOrStop() },
+            if (player.step < scene.steps.lastIndex) "Next step" to { asked = null; player.go(player.step + 1) } else null,
+            (if (player.mode == ScenePlayer.Mode.RUNNING) "Stop it" else "Let it run") to { player.runOrStop() },
             if (!player.fresh) "Follow the force" to { asked = null; player.follow() } else null,
         )
 
+    /** What he takes hold of, by its name: rather the grip on the wheel than the wheel. */
+    private val handle = (scene.parts.firstOrNull { p -> p.on == scene.drive.part && Regex("grip|knob|handle", RegexOption.IGNORE_CASE).containsMatchIn(p.name) } ?: model.byId.getValue(scene.drive.part)).name.lowercase()
+
     override val words: Words?
         get() = if (player.following) null else asked?.let { Words(it.name, it.info) } ?: scene.steps[player.step].let {
-            Words("${player.step + 1}  ${it.title}", it.text, if (!player.fresh) null else "Take the ${model.byId.getValue(scene.drive.part).name.lowercase()} and ${if (scene.drive.kind == DriveKind.TURN) "turn" else "move"} it", if (player.step == 0) "$origin Checked: ${model.proof}." else null)
+            Words(it.title, it.text, if (!player.fresh) null else "Take the $handle and ${if (scene.drive.kind == DriveKind.TURN) "turn" else "move"} it", if (player.step == 0) origin else null)
         }
 
     override val dusk get() = if (player.following) 0.9f else if (scene.steps[player.step].flows.isNotEmpty()) 0.22f else 0.06f

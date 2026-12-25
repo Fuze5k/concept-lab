@@ -54,10 +54,10 @@ import kotlinx.coroutines.withContext
 private val SOUNDS = (0..4).flatMap { listOf("pin$it", "chime$it") } + listOf("refuse", "turn", "lift", "door", "valve", "spark", "fire", "stop", "start", "click", "wake", "alive", "tick", "tock", "hush", "knock", "thud") + (60..84).map { "note$it" }
 
 private const val PLACES = 9
-private const val BACK = "Put it back"
+private const val BACK = "Back to the table"
 
 /** Said on the first card of a scene that ships with the app. */
-private const val RECORDED = "A recorded answer of Claude Sonnet 5.6, unedited."
+private const val RECORDED = "A recorded answer by Claude, unedited."
 
 /** Machines that Claude built in this session: so many stay on the table. */
 private const val KEEP = 2
@@ -94,12 +94,12 @@ fun RoomStage() {
                 }
             }
             when (made) {
-                is Made.Failed -> { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.take(2).map { it.path.substringAfterLast(' ') + ": " + it.message.substringBefore(';').take(110) }) { build(question, live, client) }; dome.named = -1 }
+                is Made.Failed -> { Log.i(TAG, "asked: ${made.reason} ${made.issues.size} faults"); asking = Asking.Failed(question, made.reason, made.issues.map { it.plain }.distinct().take(3)) { build(question, live, client) }; dome.named = -1 }
                 is Made.Ok -> {
                     val kit = withContext(Dispatchers.Default) { SceneKit(made.model).also { r.shop.prepare(SceneExhibit.meshes(it)) } }
                     val e = SceneExhibit(
-                        r.shop, kit, if (live) "Built by Claude just now" else "Built by Claude",
-                        if (live) "Built live by Claude for your question" + (if (made.attempts > 1) ", corrected ${if (made.attempts == 2) "once" else "twice"}." else ".") else RECORDED,
+                        r.shop, kit, if (live) "Your question" else "Designed by Claude",
+                        (if (live) "Built live by Claude for your question" + (if (made.attempts > 1) ", corrected ${if (made.attempts == 2) "once" else "twice"}." else ".") else RECORDED) + " Checked: ${made.model.proof}.",
                         "made_${made.scene.id}_${System.nanoTime() % 100_000}")
                     r.exhibits.filter { it.id.startsWith("made_") && it !== r.shown }.dropLast(KEEP - 1).forEach(r::remove)
                     r.add(e)
@@ -156,7 +156,7 @@ fun RoomStage() {
             AttachmentPanel(id = "ask") {
                 if (atDome) Box(Modifier.width(420.dp).plate()) { AskCard(asking, topic, { topic = it.take(ScenePrompt.MAX_TOPIC) }, key, { key = it.trim() }, { key.let { k -> build(topic, true) { AnthropicClient(k, heard = it) } } }, { r -> build(r.question, false) { r.client(ctx, it) } }, { asking = Asking.Idle; topic = "" }, { room?.open(null) }) }
             }
-            for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it, names.size) } }
+            for (i in 0 until PLACES) AttachmentPanel(id = "label$i") { names.getOrNull(i)?.let { Label(it, names.count { n -> n.note != null }) } }
         },
     )
 
@@ -177,7 +177,7 @@ fun RoomStage() {
         bring("lock", { LockShapes.all() }, { k -> k.map { (n, m) -> m to Workshop.tileOf(when (n) { "plate", "cabinet" -> Finish.WOOD; "housing_cut" -> Finish.BRONZE_CUT; else -> Finish.BRASS }) } }) { LockExhibit(r.shop, it) }
         bring("engine", { EngineShapes.Kit() }, { k -> k.parts.flatMap { it.pieces }.map { it.mesh to Workshop.tileOf(it.finish) } + (k.quarters + k.column + k.gable + k.molecule).map { it to Workshop.TILE } }) { EngineExhibit(r.shop, it) }
         bring("watch", { WatchShapes.Kit() }, { k -> k.parts.values.flatten().map { it.mesh to Workshop.tileOf(it.finish) } + (k.coils + k.hairs).map { it to Workshop.TILE } }) { WatchExhibit(r.shop, it) }
-        for (name in listOf("steam", "heart", "musicbox")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Built by Claude", RECORDED) }
+        for (name in listOf("steam", "heart", "musicbox")) bring(name, { SceneKit((SceneCheck.read(ctx.read("$name.json")) as SceneResult.Ok).model) }, SceneExhibit::meshes) { SceneExhibit(r.shop, it, "Designed by Claude", RECORDED) }
         bring("dome", { AskShapes.Kit() }, { k -> (k.bits + k.ring + k.dome + k.knob + k.mark).map { it to Workshop.TILE } + (k.foot to Workshop.tileOf(Finish.WOOD)) }) { AskExhibit(r.shop, it) }
         Log.i(TAG, "room built in ${(System.nanoTime() - t0) / 1_000_000} ms")
     }
@@ -202,12 +202,15 @@ fun RoomStage() {
             clock += dt * Tuning.value("speed", 1f)
             if (Tuning.value("log", 0f) > 0f && frames % 5 == 0) Log.i(TAG, "scene %.4f".format(clock))
             last = now
-            atDome = r.shown is AskExhibit
-            Tuning.question(ctx)?.let { (question, client) -> r.open(r.exhibits.last()); build(question, false, client) }
-            val w = r.shown.let { if (it == null) Words("Concept Lab", "Pick a machine and work it with your own hand. Missing one? Ask for it under the glass.") else it.words }
+            val dome = r.shown is AskExhibit
+            // he has read why it failed: next time the dome is open for a new question
+            if (atDome && !dome && asking is Asking.Failed) asking = Asking.Idle
+            atDome = dome
+            r.exhibits.firstOrNull { it is AskExhibit }?.let { d -> Tuning.question(ctx)?.let { (question, client) -> r.open(d); build(question, false, client) } }
+            val w = r.shown.let { if (it == null) Words("Concept Lab", "Pick a machine and work it with your own hand. Want another one? Click the question mark.") else it.words }
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
-            r.cards["card"]?.show(w != null && !atDome, dt)
-            r.cards["ask"]?.show(atDome, dt)
+            r.cards["card"]?.show(w != null && !atDome, r.shown, dt)
+            r.cards["ask"]?.show(atDome, r.shown, dt)
             controls = r.shown?.let { it.controls + (BACK to { r.open(null) }) } ?: emptyList()
         }
     }
@@ -224,7 +227,7 @@ private fun Context.read(asset: String) = assets.open(asset).bufferedReader().us
 @Composable
 private fun Label(e: Exhibit, all: Int) = Column(
     // side by side without touching, however many there are
-    Modifier.width((1400 / all.coerceAtLeast(7)).dp).plaque(),
+    Modifier.width((if (e.note == null) 215 else 960 / all.coerceIn(4, 6)).dp).plaque(),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Engraved(e.name, if (e.name.length < 14) 23 else 18, bold = true)

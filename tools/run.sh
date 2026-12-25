@@ -6,10 +6,8 @@ export PICO_HOME="${PICO_HOME:-$HOME/Library/PICO/sdk}" PATH="$PATH:$HOME/Librar
 "$here/tools/emulator.sh" free
 export ANDROID_SERIAL="$("$here/tools/emulator.sh" serial)"
 adb install -r "$here/app/app/build/outputs/apk/debug/app-debug.apk" >/dev/null
-adb shell am force-stop com.conceptlab.app
-adb logcat -c
-adb shell am start -n com.conceptlab.app/.platform.LaunchActivity >/dev/null
-for _ in $(seq 1 60); do adb logcat -d -s ConceptLab | grep -q "room built" && break; sleep 1; done
+"$here/tools/open-app.sh"
+for _ in $(seq 1 240); do adb logcat -d -s ConceptLab | grep -q "room built" && break; sleep 1; done
 sleep "${WAIT:-4}"
 "$here/tools/shot.sh" "$1"
 adb logcat -d -s ConceptLab AndroidRuntime:E | tail -"${LINES_SHOWN:-25}"

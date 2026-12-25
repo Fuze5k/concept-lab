@@ -24,7 +24,7 @@ tested against a local stand-in server only.
 | Glass dome | type a question, or replay a recorded answer | becomes whatever Claude answers |
 
 **Recorded or live?** The three machines by Claude on the table and the three replays in the dome (sewing machine, car in a bend, zipper) are
-recorded first replies of Claude Sonnet 5.6, unedited; their first card says so. A replay runs the recorded text through the same check and
+recorded first replies of Claude Sonnet 5.6, unedited; their label and first card say so. A replay runs the recorded text through the same check and
 the same workshop as a live answer, only the waiting is shorter. A machine built for your own question says "Built live".
 
 ## How a question becomes a machine
@@ -52,8 +52,8 @@ narrow or wrong, and it was the program that was corrected. That makes the eleve
 
 1. Start Concept Lab. The machines come up on the table one after another.
 2. **Lock:** pick it, click the steel key (it will not turn), then the gold one. At "Now turn it" drag the key's bow down.
-3. "Put it back". **Engine:** drag the gold wheel round until it fires, then touch a colour on the dial.
-4. **Watch:** turn the gold key to the right, about a turn. When it ticks, click or drag the big swinging wheel.
+3. "Back to the table". **Engine:** drag the gold wheel round until it fires, then touch a colour on the dial.
+4. **Watch:** turn the gold key clockwise, about a turn. When it ticks, click or drag the big swinging wheel.
 5. **Music box:** drag the crank. Slow or backwards, the tune follows your hand. "Follow the force" shows what drives what.
 6. **Ask anything:** pick the dome, choose "Sewing machine" under "No key?". With your own Anthropic key you can type a question instead.
 

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../app"
 nice -n 5 ./gradlew :app:assembleDebug :app:assembleRelease -q --max-workers=6 2>&1 | grep -E "^e: |FAILED" || true
 out=app/build/outputs/apk
 has() { unzip -p "$1" 'classes*.dex' | strings -n 6 | grep -c -E "$2" || true; }
-for word in 'debug\.conceptlab' 'a broken machine work'; do
+for word in 'debug\.conceptlab' 'test hook: broken on purpose'; do
   d=$(has $out/debug/app-debug.apk "$word"); r=$(has $out/release/app-release.apk "$word")
   echo "$word: debug build $d, release build $r"
   [ "$d" -gt 0 ] && [ "$r" = 0 ] || { echo "HOOK FOUND, or the search is blind" >&2; exit 1; }

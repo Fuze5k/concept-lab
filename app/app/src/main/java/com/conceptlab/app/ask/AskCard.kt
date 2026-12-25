@@ -32,7 +32,7 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
                 Field(topic, onTopic, "How does a clock keep time?")
                 Field(key, onKey, "Your Anthropic API key", secret = true)
                 Line("The key stays in memory only. A machine takes two to four minutes and costs about 0.20 to 0.30 dollars, more with corrections.", 17)
-                Chips { Chip("Build it", topic.isNotBlank() && key.isNotBlank(), act = build); Chip("Put it back", plain = true, act = back) }
+                Chips { Chip("Build it", topic.isNotBlank() && key.isNotBlank(), act = build); Chip("Back to the table", plain = true, act = back) }
             }
             is Asking.Working -> {
                 Line(now.topic, 34, bold = true)
@@ -43,16 +43,16 @@ fun AskCard(now: Asking, topic: String, onTopic: (String) -> Unit, key: String, 
                     else -> "${now.parts} parts so far."
                 }, 23)
                 Line("You can go and look at another thing meanwhile.", 19)
-                Chip("Put it back", plain = true, act = back)
+                Chip("Back to the table", plain = true, act = back)
             }
             is Asking.Failed -> {
                 Line("Not built", 34, bold = true)
                 Line(now.topic, 20, bold = true, color = AMBER)
                 Line(now.why, 23)
                 // the player sees what the check saw
-                for (f in now.faults) Line(f, 17, color = WRONG)
+                for (f in now.faults) Line("The check found: $f.", 20, color = WRONG)
                 Chips { Chip("Try again", act = now.again); Chip("Another question", act = another) }
-                Chip("Put it back", plain = true, act = back)
+                Chip("Back to the table", plain = true, act = back)
             }
         }
     }

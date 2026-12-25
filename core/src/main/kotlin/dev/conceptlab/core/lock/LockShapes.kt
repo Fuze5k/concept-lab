@@ -257,6 +257,10 @@ object LockShapes {
         val hole = Shapes.roundedBox(BOLT_X - CAB_LEFT, 0.027f, 0.0195f, 0.0130f, 0.0015f, 3)
         m.add(lying(Shapes.plate(eye, listOf(hole), Plane.ALONG_Z, -0.0045f, 0.0045f, 0.0010f), flip = false).moved(V3(0f, STAPLE_Y - DOOR_Y, 0f)))
         m.add(Shapes.box(V3(w - 0.006f, STAPLE_Y - DOOR_Y, 0.0145f), 0.024f, 0.022f, 0.005f, 0.0010f))
+        // the inside: a frame like the one in front, and the strap that carries the staple, held by two rivets
+        m.add(Shapes.plate(outer, listOf(inner), Plane.ALONG_Z, -0.0030f, 0.0002f, 0.0010f))
+        m.add(Shapes.box(V3(w - 0.026f, STAPLE_Y - DOOR_Y, -0.0020f), 0.064f, 0.022f, 0.005f, 0.0010f))
+        for (x in listOf(w - 0.048f, w - 0.026f)) m.add(Shapes.turned(listOf(P2(0.0045f, 0f), P2(0.0040f, 0.0020f), P2(0f, 0.0032f)), V3(0f, 0f, -1f), 16).moved(V3(x, STAPLE_Y - DOOR_Y, -0.0045f)))
         for (y in listOf(-0.080f, 0.080f)) m.add(Shapes.turned(listOf(P2(0f, -0.014f), P2(0.0050f, -0.013f), P2(0.0050f, 0.013f), P2(0f, 0.014f)), steps = 20).moved(V3(-0.001f, y, 0.010f)))
         return m
     }

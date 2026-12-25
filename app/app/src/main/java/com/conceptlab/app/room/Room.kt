@@ -34,9 +34,11 @@ class Room(val shop: Workshop) {
         var at = V3(0f, 0f, 0f)
         var scale = 0.001f
         var home = V3(0f, 0f, 0f)
+        var small = SMALL
     }
 
     private val slots = ArrayList<Slot>()
+    private val step = Entity().named("step_group")
     val exhibits: List<Exhibit> get() = slots.map { it.exhibit }
 
     /** The thing on stage, null in the library. */
@@ -59,6 +61,9 @@ class Room(val shop: Workshop) {
         root.addChild(shop.voice)
         root.addChild(shop.part("table_top", Furniture.top(), shop.own(Finish.ENAMEL, 0xCCC6BE).also { it.setRoughness(0.85f) }))
         root.addChild(shop.part("table_trim", Furniture.trim(), Finish.BRASS))
+        step.addChild(shop.part("step", Furniture.step(), Finish.WOOD))
+        step.addChild(shop.part("step_trim", Furniture.stepTrim(), Finish.BRASS))
+        root.addChild(step)
         root.addChild(shop.part("table_legs", Furniture.legs(TABLE_Y), shop.own(Finish.ENAMEL, 0xCCC6BE).also { it.setRoughness(0.85f) }))
         duskEntity.components.set(ModelComponent(MeshResource.createSphere(9f), dusk))
         root.addChild(duskEntity)
@@ -72,14 +77,23 @@ class Room(val shop: Workshop) {
         root.addChild(rim)
     }
 
-    /** A card beside the machine. It folds away wholly: an invisible one would still cut a hole into the dusk behind it. */
+    /**
+     * The card stands close to the left of the machine, in the library above the middle. It folds away wholly: an invisible one would
+     * still cut a hole into the dusk behind it.
+     */
     class Card(private val entity: Entity) {
         private var size = 0f
-        fun show(on: Boolean, dt: Float) {
-            size += ((if (on) 1f else 0f) - size) * (1f - exp(-dt * 9f))
+        private var at = LIBRARY
+        fun show(on: Boolean, beside: Exhibit?, dt: Float) {
+            val goal = if (beside == null) LIBRARY else V3(-(beside.wide * beside.size / 2 + 0.20f).coerceIn(0.36f, 0.50f), 0.46f, -0.12f)
+            // it goes to another place folded
+            val here = (goal - at).length() < 0.01f
+            size += ((if (on && here) 1f else 0f) - size) * (1f - exp(-dt * 9f))
+            if (!here && size < 0.05f) at = goal
             entity.enabled = size > 0.03f && Tuning.value("words", 1f) > 0f
-            entity.place(Pose(V3(-0.50f, TABLE_Y + 0.46f, TABLE_Z - 0.12f), Q.y(22f), V3(size, size, 1f)))
+            entity.place(Pose(V3(at.x, TABLE_Y + at.y, TABLE_Z + at.z), Q.y(-44f * at.x), V3(size, size, 1f)))
         }
+        private companion object { val LIBRARY = V3(0f, 0.60f, -0.22f) }
     }
     var cards: Map<String, Card> = emptyMap()
 
@@ -108,13 +122,27 @@ class Room(val shop: Workshop) {
         range()
     }
 
-    /** Side by side with equal gaps between them, whatever their width. */
+    /**
+     * What belongs to the app stands in front with the dome, what Claude designed on the step behind. Each row side by side with equal gaps
+     * between the things, whatever their width, and as large as the row allows.
+     */
     private fun range() {
-        val widths = slots.map { it.exhibit.wide * it.exhibit.size * SMALL }
-        val gap = ((ROW - widths.sum()) / (slots.size - 1).coerceAtLeast(1)).coerceIn(0.012f, 0.11f)
-        var x = -(widths.sum() + gap * (slots.size - 1)) / 2
-        slots.forEachIndexed { i, s -> s.home = V3(x + widths[i] / 2, 0f, 0f); x += widths[i] + gap }
-        Log.i(TAG, "shelf " + slots.joinToString(" ") { "${it.exhibit.id}=%.3f".format(it.home.x) })
+        for (back in listOf(false, true)) {
+            val row = slots.filter { (it.exhibit.note != null) == back }
+            if (row.isEmpty()) continue
+            val widths = row.map { it.exhibit.wide * it.exhibit.size }
+            val long = if (back) 1.10f else 1.24f
+            val small = ((long - 0.05f * (row.size - 1)) / widths.sum()).coerceIn(0.16f, if (back) SMALL else 0.35f)
+            val gap = ((long - widths.sum() * small) / (row.size - 1).coerceAtLeast(1)).coerceIn(0.02f, if (back) 0.17f else 0.13f)
+            var x = -(widths.sum() * small + gap * (row.size - 1)) / 2
+            row.forEachIndexed { i, s ->
+                val w = widths[i] * small
+                s.small = small
+                s.home = if (back) V3(x + w / 2, Furniture.STEP, BEHIND) else V3(x + w / 2, 0f, FRONT)
+                x += w + gap
+            }
+        }
+        Log.i(TAG, "shelf " + slots.joinToString(" ") { s -> "${s.exhibit.id}=%.3f,%.3f,%.3f".format(s.home.x, s.home.y + 0.07f, s.home.z) })
     }
 
     fun open(e: Exhibit?) {
@@ -159,14 +187,19 @@ class Room(val shop: Workshop) {
     /** He has picked something before. */
     private var met = false
     private var idle = 0f
+    private var up = 0f
 
     private fun settle(dt: Float) {
         val k = 1f - exp(-dt * 5.5f)
         idle += dt
+        // the step sinks into the table while something is on stage
+        up += ((if (shown == null) 1f else 0f) - up) * k
+        step.enabled = up > 0.02f
+        step.place(Pose(V3(0f, 0f, BEHIND), scale = V3(1f, up, 1f)))
         for ((i, s) in slots.withIndex()) {
             val on = s.exhibit === shown
             val goal = if (on) V3(0f, 0f, 0f) else s.home
-            val size = if (on) s.exhibit.size else if (shown == null) SMALL * s.exhibit.size else 0f
+            val size = if (on) s.exhibit.size else if (shown == null) s.small * s.exhibit.size else 0f
             s.at = s.at + (goal - s.at) * k
             s.scale += (size - s.scale) * k
             s.holder.enabled = s.scale > 0.01f
@@ -177,9 +210,11 @@ class Room(val shop: Workshop) {
         }
         labels.forEachIndexed { i, l ->
             val s = slots.getOrNull(i)
-            l.enabled = s != null && shown == null && s.scale > 0.24f && Tuning.value("words", 1f) > 0f
+            l.enabled = s != null && shown == null && s.scale > 0.6f * s.small * s.exhibit.size && Tuning.value("words", 1f) > 0f
             // each turned a little towards the player's head
-            if (s != null) l.place(Pose(V3(s.at.x, 0.030f, 0.150f), Q.y(0.35f * Math.toDegrees(atan2(-s.at.x.toDouble(), -TABLE_Z - 0.15)).toFloat()) * Q.x(-38f)))
+            if (s != null) Q.y(0.35f * Math.toDegrees(atan2(-s.at.x.toDouble(), -TABLE_Z - 0.15)).toFloat()).let { yaw ->
+                l.place(if (s.exhibit.note != null) Pose(V3(s.at.x, Furniture.STEP - 0.020f, BEHIND + 0.092f), Q.x(-12f)) else Pose(V3(s.at.x, 0.030f, FRONT + 0.115f), yaw * Q.x(-38f)))
+            }
         }
     }
 
@@ -211,8 +246,10 @@ class Room(val shop: Workshop) {
     companion object {
         const val TABLE_Y = 1.26f
         const val TABLE_Z = -1.0f
-        const val SMALL = 0.30f
-        private const val ROW = 1.34f
+        /** How large a thing may stand on the shelf, as a part of its size on stage. */
+        const val SMALL = 0.38f
+        private const val FRONT = 0.050f
+        private const val BEHIND = -0.155f
         const val ASK = "ask"
         private const val KEY_LIGHT = 1500f
         private const val RIM_LIGHT = 420f

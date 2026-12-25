@@ -151,7 +151,7 @@ class WatchExhibit(private val shop: Workshop, kit: WatchShapes.Kit) : Exhibit {
 
     override val words: Words?
         get() = when (machine.phase) {
-            Phase.SLACK -> Words("A watch, asleep", "Its spring is slack, so nothing moves.", "Turn the gold key to the right")
+            Phase.SLACK -> Words("A watch, asleep", "Its spring is slack, so nothing moves.", "Wind the gold key clockwise")
             Phase.WINDING -> Words("You wind it", "The blue spring wraps tight around its axle. It wants to unwind again, and that is all the power a watch has.", "A little more")
             Phase.GLOW -> null
             Phase.BEATING -> Words("It ticks", "Every swing of the big wheel lets one tooth slip past the red stones. That is a tick. Here it is slowed down: a real watch ticks 5 to 8 times a second.", "Hold the swinging wheel")

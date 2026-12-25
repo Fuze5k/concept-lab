@@ -61,6 +61,6 @@ class SceneMaker(private val client: ModelClient, private val system: String, pr
                 is SceneResult.Bad -> { last = r.issues; talk += ChatMessage("assistant", reply); talk += ChatMessage("user", ScenePrompt.repair(r.issues)) }
             }
         }
-        return Made.Failed("After two corrections the machine still would not work, so it was not built.", last)
+        return Made.Failed("Claude's machine would not have worked, not even after two corrections. So it was not built.", last)
     }
 }
