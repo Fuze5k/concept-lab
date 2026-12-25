@@ -69,3 +69,17 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
 - The music box was asked a second time after sounds came into the format, because the first answer had none. The zipper was asked again after the
   prompt had been improved. The scenes on the table were chosen by looks from these eleven.
 - The remote control for tests and stills moved into the debug build. `tools/release.sh` looks for its name in both builds.
+
+## 2026-12-25, later - strangers, a strict judge, and the order of things
+- Three fresh agents (Claude Sonnet) saw stills, first without words, then with them. They named the lock, watch and music box at once, found the table
+  crowded, the words "plug" and "bolt" unclear and the failure card frightening. Two tiers on the table, plainer words and a reason in words followed.
+- A strict judge (Claude Opus, its own reading of the code and the texts) gave 62 of 100 and found real faults: steam and blood flowed on in a machine that
+  stood still, the light reached valves before pistons and never reached a wheel that a rod turns, a mistyped API key could have ended up in the log, a
+  request could not be stopped, and several sentences in our texts said more than the code does. All of these were corrected, with tests where a test can see it.
+- The owner of the project tried another app of ours and disliked that it explained part by part and showed the whole only at the end. So every machine now
+  runs whole first: the lock opens once by itself, the engine arrives running, the watch beats until its spring is empty, Claude's machines have a first
+  card for the whole. The cold start of the engine and the winding of the watch come after that, by the player's own hand.
+- The watch had been kept going by a formula. Now each tooth gives the balance a push, friction takes it away, and an empty spring lets it stop.
+- Machines turn round by their base, and a brass knob moves the table.
+- Six new questions with a frozen check (see README): three of six first replies passed, the other three after one correction. The faults: a rule about rods
+  not followed (elevator), a gear lever whose pin swung too far for its length (gearbox), a key that travels less than our smallest drive (piano).

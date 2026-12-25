@@ -28,17 +28,17 @@ play() {
   adb shell setprop debug.conceptlab "log=1,speed=$(python3 -c "print(1/$slow)"),mark=1"; heard "ConceptLab: mark" 0; t 3
   for place in $visit; do
     case $place in
-      lock) click shelf_lock "on stage: lock"; t 1.6; click key_steel "tap on key_steel"; heard "card It will not turn" 0; t 2.2
+      lock) click shelf_lock "on stage: lock"; heard "card Your turn" 0 900; t 1.2; click key_steel "tap on key_steel"; heard "card It will not turn" 0; t 2.2
         click key_gold "tap on key_gold"; heard "card Now turn it" 0; t 0.4; pull bow 0 -0.13 0.03 1.4; heard "card Open" 0; t 3.4; press "Back to the table" "on stage: library" ;;
-      engine) click shelf_engine "on stage: engine"; t 1.8; turn wheel_top 0 1.451 330 2.6; turn wheel_top 0 1.451 200 1.6; heard "sound start" 0; t 4.5; click dial_power "tap on dial_power"; t 2.6
-        click dial_exhaust "tap on dial_exhaust"; t 3; press "Back to the table" "on stage: library" ;;
-      watch) click shelf_watch "on stage: watch"; t 1.6; turn key_top -0.1575 1.488 300 2.2; turn key_top -0.1575 1.488 200 1.5; heard "card It ticks" 0; t 3.2
+      engine) click shelf_engine "on stage: engine"; t 6; pull base 0.30 0 0 1.6; t 2.5; pull base -0.30 0 0 1.6; t 1; click dial_power "tap on dial_power"; t 2.6; click dial_exhaust "tap on dial_exhaust"; t 2.4
+        press "Let it run" "card"; t 1.2; press "Stop it" "card Stopped"; t 1.6; turn wheel_top 0 1.451 330 2.6; turn wheel_top 0 1.451 330 2.2; turn wheel_top 0 1.451 200 1.6; heard "sound start" 0; t 4; press "Back to the table" "on stage: library" ;;
+      watch) click shelf_watch "on stage: watch"; heard "card It has run down" 0 900; t 1.4; turn key_top -0.1575 1.488 300 2.2; turn key_top -0.1575 1.488 200 1.5; heard "card It ticks" 0; t 3.2
         turn balance_right 0.1752 1.6307 -150 2; t 0.8; click balance "tap on watch_balance"; t 2.4; click balance "tap on watch_balance"; t 2; press "Back to the table" "on stage: library" ;;
-      steam) click shelf_steam-loco-drive "on stage: steam"; t 3; turn mm:-42,128,12 -42 80 400 3.4; t 5; press "Next step" "card 2"; t 3; press "Back to the table" "on stage: library" ;;
+      steam) click shelf_steam-loco-drive "on stage: steam"; t 5; turn mm:-42,128,12 -42 80 400 3.4; t 5; press "Part by part" "card Steam pushes"; t 3; press "Next step" "card The blue valve"; t 3; press "Back to the table" "on stage: library" ;;
       musicbox) click shelf_music-box "on stage: music"; t 8.6; pull mm:208,190,58 0 -0.20 0 3; t 0.4; pull mm:208,170,58 0 0.16 0 2; t 2; press "Back to the table" "on stage: library" ;;
-      heart) click shelf_heart-pump "on stage: heart"; t 2; turn mm:222,80,16 180 80 700 4.5; t 4; press "Back to the table" "on stage: library" ;;
-      ask) click shelf_ask "on stage: ask"; t 1.5; press "Sewing machine" "card null"; heard "asked:" 0 900; t 3; turn mm:135,368,8 135 330 400 3.2; t 5; press "Back to the table" "on stage: library" ;;
-      broken) click shelf_ask "on stage: ask"; t 1; adb shell setprop debug.conceptlab "log=1,speed=$(python3 -c "print(1/$slow)"),ask=broken"; heard "asked: After" 0 900; t 5; press "Back to the table" "on stage: library" ;;
+      heart) click shelf_heart-pump "on stage: heart"; t 5; turn mm:222,80,16 180 80 700 4.5; t 4; press "Back to the table" "on stage: library" ;;
+      ask) click shelf_ask "on stage: ask"; t 1.5; press "Sewing machine" "card null"; heard "asked:" 0 900; t 5; turn mm:135,368,8 135 330 400 3.2; t 5; press "Back to the table" "on stage: library" ;;
+      broken) click shelf_ask "on stage: ask"; t 1; adb shell setprop debug.conceptlab "log=1,speed=$(python3 -c "print(1/$slow)"),ask=broken"; heard "asked: Claude" 0 900; t 5; press "Back to the table" "on stage: library" ;;
       table) t 5 ;;
     esac
     t 1.4
