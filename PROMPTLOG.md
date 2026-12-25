@@ -83,3 +83,10 @@ mechanisms that were wrong (a rod that hung clear of its crank, gas that passed 
 - Machines turn round by their base, and a brass knob moves the table.
 - Six new questions with a frozen check (see README): three of six first replies passed, the other three after one correction. The faults: a rule about rods
   not followed (elevator), a gear lever whose pin swung too far for its length (gearbox), a key that travels less than our smallest drive (piano).
+- A second strict judge (Claude Opus again, fresh) gave 63 of 100 and found more: our program turned gears that lie flat about the wrong axis, so the windmill had
+  passed with a tumbling stone nut; gears on separate timetables were never compared; steam ran through a shut valve; "Stop asking" did not stop a replay; a
+  mistyped key was a trap; the switched-off engine kept a flame. All corrected; the check is stricter and every recorded answer was put through it again.
+- Flows can now be tied to a valve (`open` in the format). Locomotive and heart were asked again with the new format, one reply each, both passed. The new
+  locomotive is on the table; the windmill took the place of the heart, because it is the better machine to look at. Both hearts are in `spec/replies/`.
+- The judge's best idea: show a correction. The gearbox's first answer (a fork whose link was too short for the way of its pin) now stands on the table with that
+  part in red until the second answer comes.

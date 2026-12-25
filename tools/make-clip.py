@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Turns a take of tools/take.sh into a clip at the scene's own speed, with sound. Never plays anything.
-Usage: tools/make-clip.py TAKE.mp4 OUT.mp4 [from_second [to_second]]
+Usage: [CROP=0.345] tools/make-clip.py TAKE.mp4 OUT.mp4 [from_second [to_second]]   (CROP: the top of the picture, for tall cards 0.30)
 
 The app logs its scene clock, so each recorded frame is put where it belongs even if the Mac was too busy to run in real time.
 The emulator records no sound: the track is the app's own sound files, placed where the app logged that it started them."""
+import os
 import re
 import statistics
 import struct
@@ -81,7 +82,7 @@ decode = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(take), "-fps_mode"
 w, h = size
 crop_h = int(w * 9 / 16) // 2 * 2
 encode = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-", "-i", str(sound),
-    "-vf", f"crop={w}:{crop_h}:0:ih*0.345,scale=1920:1080:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+    "-vf", f"crop={w}:{crop_h}:0:ih*{os.environ.get("CROP", "0.345")},scale=1920:1080:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
 want = iter(chosen)
 now = next(want)

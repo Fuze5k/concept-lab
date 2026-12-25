@@ -19,20 +19,20 @@ play() {
   # waits until the app has said something once more than before
   heard() { for _ in $(seq 1 "${3:-300}"); do [ "$(count "$1")" -gt "$2" ] && return 0; sleep 0.15; done; return 1; }
   # a pointer that has rested only wakes up at its first click, so click until the app has heard it
-  click() { local n; n=$(count "$2"); for _ in 1 2 3 4; do python3 "$hand" tap "$1" >/dev/null; for _ in 1 2 3 4 5 6 7 8; do [ "$(count "$2")" -gt "$n" ] && return; sleep 0.15; done; done; echo "not heard: $1"; exit 1; }
+  click() { local n; n=$(count "$2"); for _ in 1 2 3 4; do python3 "$hand" tap "$1" >/dev/null; for _ in $(seq 1 30); do [ "$(count "$2")" -gt "$n" ] && return; sleep 0.15; done; done; echo "not heard: $1"; exit 1; }
   # the card's buttons go by their names: where they stand depends on the text above them
-  press() { local n; n=$(count "$2"); for _ in 1 2 3; do "$here/../.tools/node_modules/.bin/pico-cli" interact act --package com.conceptlab.app --device "$ANDROID_SERIAL" --action click --text "$1" --format json >/dev/null 2>&1; heard "$2" "$n" 8 && return; done; echo "not pressed: $1"; }
-  # the hand slows down with the scene
+  press() { local n; n=$(count "$2"); for _ in 1 2 3; do "$here/../.tools/node_modules/.bin/pico-cli" interact act --package com.conceptlab.app --device "$ANDROID_SERIAL" --action click --text "$1" --format json >/dev/null 2>&1; heard "$2" "$n" 40 && return; done; echo "not pressed: $1"; }
+  # the hand slows down with the scene; the emulator takes no drag of more than ten seconds
   # and is tried again when the app has not felt it
-  drag() { local n; n=$(count "drag from"); for _ in 1 2 3; do python3 "$hand" "$@" >/dev/null; heard "drag from" "$n" 6 && return; done; echo "not felt: $*"; exit 1; }
-  pull() { drag drag "$1" "$2" "$3" "$4" "$(python3 -c "print($5*$slow)")"; }
-  turn() { drag turn "$1" "$2" "$3" "$4" "$(python3 -c "print($5*$slow)")"; }
+  drag() { local n; n=$(count "drag from"); for _ in 1 2 3; do python3 "$hand" "$@" >/dev/null; heard "drag from" "$n" 40 && return; done; echo "not felt: $*"; exit 1; }
+  pull() { drag drag "$1" "$2" "$3" "$4" "$(python3 -c "print(min(9.4,$5*$slow))")"; }
+  turn() { drag turn "$1" "$2" "$3" "$4" "$(python3 -c "print(min(9.4,$5*$slow))")"; }
   adb shell setprop debug.conceptlab "log=1,speed=$(python3 -c "print(1/$slow)"),mark=1"; heard "ConceptLab: mark" 0; t 3
   for place in $visit; do
     case $place in
       lock) click shelf_lock "on stage: lock"; heard "card Your turn" 0 900; t 1.2; click key_steel "tap on key_steel"; heard "card It will not turn" 0; t 2.2
         click key_gold "tap on key_gold"; heard "card Now turn it" 0; t 0.4; pull bow 0 -0.13 0.03 1.4; heard "card Open" 0; t 3.4; press "Back to the table" "on stage: library" ;;
-      engine) click shelf_engine "on stage: engine"; t 6; pull base 0.30 0 0 1.6; t 2.5; pull base -0.30 0 0 1.6; t 1; click dial_power "tap on dial_power"; t 2.6; click dial_exhaust "tap on dial_exhaust"; t 2.4
+      engine) click shelf_engine "on stage: engine"; t 6; click base "tap on base"; t 4; click base "tap on base"; t 2.4; click dial_power "tap on dial_power"; t 2.6; click dial_exhaust "tap on dial_exhaust"; t 2.4
         press "Let it run" "card"; t 1.2; press "Stop it" "card Stopped"; t 1.6; turn wheel_top 0 1.451 330 2.6; turn wheel_top 0 1.451 330 2.2; turn wheel_top 0 1.451 200 1.6; heard "sound start" 0; t 4; press "Back to the table" "on stage: library" ;;
       watch) click shelf_watch "on stage: watch"; heard "card It has run down" 0 900; t 1.4; turn key_top -0.1575 1.488 300 2.2; turn key_top -0.1575 1.488 200 1.5; heard "card It ticks" 0; t 3.2
         turn balance_right 0.1752 1.6307 -150 2; t 0.8; click balance "tap on watch_balance"; t 2.4; click balance "tap on watch_balance"; t 2; press "Back to the table" "on stage: library" ;;

@@ -1,14 +1,14 @@
 # Concept Lab
 
-Machines you can take in your hands, on a table in your room, for PICO OS 6. Each one first runs as a whole, then it is yours. Turn the gold
+Machines you work with your hands, on a table in your room, for PICO OS 6. Each one first runs as a whole, then it is yours. Turn the gold
 key: five pins line up, the bolt draws back, a door opens. Stop an engine and crank it until it fires again. Let a watch run down, wind it, hold
 its balance and time stands still. Or ask how something works: Claude describes a mechanism, the app checks its mechanics, and it stands on the
 table for you to turn.
 
 Built for the PICO Space Program "Build with AI" competition (native track, Kotlin and the PICO Spatial SDK).
 
-**Status:** runs on the PICO emulator 6.3.0, driven there with the emulated controller. It has never run on a headset. The table comes up at
-a fixed place in front of the player and can be moved by its brass knob; it does not look for a real table. The sounds are made by a script and play in the app; nobody has
+**Status:** runs on the PICO emulator 6.3.0, driven there with the emulated controller. It has never run on a headset. The table comes up in
+front of the player, 39 cm below the eyes as the head tracker reports them, and can be moved by its brass knob; it does not look for a real table. The sounds are made by a script and play in the app; nobody has
 judged them on a headset yet. The live request to Claude was last used against the real service in the first version; version 2 has been
 tested against a local stand-in server only.
 
@@ -19,17 +19,19 @@ tested against a local stand-in server only.
 | Pin tumbler lock | watch it open once; take a key; turn the right one | shapes and motion in Kotlin, `core/lock` |
 | Four-stroke engine | turn the wheel, or touch a stroke on the dial; stop it and crank it until it fires | shapes and motion in Kotlin, `core/engine` |
 | Inside of a watch | let it run down, wind it with the key; hold or turn the balance | shapes and motion in Kotlin, `core/watch` |
-| Steam locomotive drive | turn a wheel; piston, valve and rods follow | Claude, `concepts/steam.json` |
-| The heart: two pumps in one | crank it and hear lub-dub | Claude, `concepts/heart.json` |
+| Steam locomotive drive | turn a wheel; piston, valve and rods follow, steam enters where the valve lets it | Claude, `concepts/steam.json` |
+| Windmill | turn the sails; two pairs of wheels drive the millstone | Claude, `concepts/windmill.json` |
 | Music box | crank it: the pins on the drum pluck the tune | Claude, `concepts/musicbox.json` |
 | Glass dome | type a question, or replay a recorded answer | becomes whatever Claude answers |
 
 Every machine turns round by its wooden base (drag it, or click it to see the back). The brass knob on the right moves the table up, down, sideways and
 nearer.
 
-**Recorded or live?** The three machines by Claude on the table and the three replays in the dome (sewing machine, car in a bend, zipper) are
-recorded first replies of Claude Sonnet 5.6, unedited; their label and first card say so. A replay runs the recorded text through the same check and
-the same workshop as a live answer, only the waiting is shorter. A machine built for your own question says "Built live".
+**Recorded or live?** The three machines by Claude on the table and three of the four replays in the dome (sewing machine, car in a bend, zipper) are
+recorded first replies of Claude Sonnet 5.6, unedited; their label and first card say so. The fourth, the gearbox, is a recorded correction: the first
+answer is refused and shown with the faulty part in red, then Claude's second answer takes its place. A replay runs the recorded text through the same check and
+the same workshop as a live answer, only the waiting is shorter. A machine built for your own question says "Built live"; the last two
+of those stay on the table for the next visit.
 
 ## How a question becomes a machine
 
@@ -41,24 +43,30 @@ question ─► Claude ─► JSON (conceptlab/2) ─► SceneCheck ─► Scene
 
 - `spec/FORMAT.md` is the scene format and at the same time the main part of the prompt, so the two cannot drift apart. Parts are turned,
   cut from sheet, bent from tube or wound; gears, sprockets and chains are real; one part drives the next.
-- `SceneCheck` works out the mechanics before anything is drawn: gears must mesh (centre distance and tooth size), chains must fit their
-  wheels, rods must keep their length (to 1.5 mm, at 73 positions of every step), a part that Claude says is inside a housing must stay there, a
-  sound needs a part that moves at that moment, and every part must touch something that stands.
-- **What it does not check:** two parts passing through each other; whether a part with its own timetable (a valve flap, a tooth of the music box) moves
+- `SceneCheck` works out the mechanics before anything moves: a gear driven by a gear must mesh with it (centre distance, tooth size, plane, parallel
+  axles), gears that touch must run together whoever turns them, chains must fit their wheels, rods must keep their length (to 1.5 mm, at 73 positions of every step), a part that Claude says is inside a housing must stay there, a
+  sound needs a part that moves at that moment, and every part must touch something that stands (by bounding boxes, as the machine is first drawn).
+- **What it does not check:** gears at right angles to each other; other parts passing through each other; whether a flow agrees
+  with the valve in its way; whether a part with its own timetable (a valve flap, a tooth of the music box) moves
   for a reason that can be seen; whether the explanation is right.
 - `SceneModel` turns the description into shapes and motion; `ScenePlayer` lets the hand drive it.
-- A scene that still has faults after two corrections is never drawn. The app shows what the check found and offers another try.
+- An answer with wrong mechanics is shown standing still, the part to blame in red, while Claude corrects it. After two corrections that still fail the app
+  says why and offers another try.
 - `SceneModel.force` finds the way of the force from the hand through gears, chains and rods; the app sends a light along it. Parts that only follow a
   timetable come last, in the order in which they begin to move: the plan does not say what moves them.
 
 **How often does it work?** Two groups of answers, both in the repository with their exact requests (`spec/requests/`).
 
-- *While the format grew:* eleven first replies to nine questions (`concepts/`, `spec/replies/`). Five were refused at first, each time because this
+- *While the format grew:* eleven first replies to nine questions (`spec/replies/`, `concepts/musicbox.json`). Five were refused at first, each time because this
   program was too narrow or wrong, and it was the program that was corrected. All eleven pass today as Claude wrote them. That tests the program; it is
-  no forecast.
+  no forecast. (Beside them lies one correction, `musicbox-silent-corrected.json`,
+  that Claude wrote before we saw that our own limit was at fault.)
 - *With the check frozen* (commit bcb9159, 25 December 2026): six new questions, chosen before any answer was seen (`spec/measured/`). **Three passed
   at the first reply** (toilet cistern, windmill, typewriter), the **other three after one correction** (elevator brake, gearbox, piano key). Six is a small
   number, and passing means what the check can see, not that an engineer has signed it.
+- *After that* a strict reader found that the check had passed the windmill while our program turned one of its flat gears about the wrong axis, and that
+  gears on separate timetables were not compared. We corrected the program and made the check stricter: all answers above gave the same result again, the
+  gearbox with its nine gears included. Locomotive and heart were then asked again, because flows can now be tied to a valve; both passed at the first reply.
 
 All of these came from Claude Sonnet 5.6 as a subagent of Claude Code that saw only the app's own request, not through the paid API.
 
@@ -71,14 +79,14 @@ All of these came from Claude Sonnet 5.6 as a subagent of Claude Code that saw o
    gold wheel round until it fires again.
 4. **Watch:** it beats and runs down after about fifteen seconds. Turn the gold key clockwise, about a turn. When it ticks, click or drag the big swinging wheel.
 5. **Music box:** drag the crank. Slow or backwards, the tune follows your hand. "Part by part" explains it, "Follow the force" shows what drives what.
-6. **Ask anything:** pick the dome, choose "Sewing machine". With your own Anthropic key you can type a question instead.
+6. **Ask anything:** pick the dome, choose "Gearbox, corrected once": the first answer is refused, the part to blame stands in red, the correction follows. With your own Anthropic key you can type a question instead.
 
 ## Code
 
 - `core/` is plain Kotlin without Android or the SDK: geometry, the lock, the engine, the watch, scenes, the API client.
 - `app/` is the PICO app: `room/` (table, light, sound, gestures, cards), `lock/`, `engine/`, `watch/`, `ask/`.
 - `tools/preview.sh OUT lock|engine|watch|scene FILE.json` draws any of it offline, without the emulator; `check FILE.json` prints the faults.
-- `tools/build.sh test` builds the APK and runs the tests (44: the engine through all 720 degrees, forty swings of the escapement with no tooth
+- `tools/build.sh test` builds the APK and runs the tests (45: the engine through all 720 degrees, forty swings of the escapement with no tooth
   inside a stone, every legal gear, every recorded reply, broken replies, the API stream).
 - `tools/release.sh` builds the release APK and proves that the debug build's remote control is not in it.
 - `tools/hand.py` points, clicks and drags with the emulator's controller; `tools/make_sounds.py` and `tools/make_studio.py` make the
