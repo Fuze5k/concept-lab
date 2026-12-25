@@ -36,14 +36,14 @@ fun main(args: Array<String>) {
 }
 
 private fun lock(dir: File) {
-    fun run(k: KeyId?, seconds: Float, name: String, near: Boolean = false) {
+    fun run(k: KeyId?, seconds: Float, name: String, near: Boolean = false, back: Boolean = false) {
         val m = LockMachine()
         val log = StringBuilder()
         k?.let(m::tap)
         var t = 0f
         while (t < seconds) { m.advance(1 / 60f); t += 1 / 60f; m.drainSounds().forEach { log.append(" %.2f:%s".format(t, it)) } }
         println("$name ${m.phase} turn=${m.turn} door=${m.door} splits=${(0..4).map { "%.1f".format((m.splitHeight(it) - Lock.EDGE) * 1000) }}$log".take(170))
-        val cv = if (near) Canvas(1280, 800, V3(-0.05f, 0.16f, 0.62f), V3(-0.05f, 0.0f, 0f), 44f) else Canvas(1280, 800, V3(0.05f, 0.13f, 0.95f), V3(0.02f, 0.02f, 0f), 46f)
+        val cv = if (back) Canvas(1280, 800, V3(-0.45f, 0.20f, -0.90f), V3(0.02f, 0.02f, 0f), 46f) else if (near) Canvas(1280, 800, V3(-0.05f, 0.16f, 0.62f), V3(-0.05f, 0.0f, 0f), 44f) else Canvas(1280, 800, V3(0.05f, 0.13f, 0.95f), V3(0.02f, 0.02f, 0f), 46f)
         val turn = Pose(turn = Q.x(m.turn))
         fun f(x: Finish) = x.rgb
         cv.draw(LockShapes.housing(), f(Finish.BRONZE)); cv.draw(LockShapes.housingCut(), f(Finish.BRONZE_CUT))
@@ -75,7 +75,8 @@ private fun lock(dir: File) {
     run(null, 0f, "0-idle")
     run(KeyId.STEEL, 6f, "1-wrong", true)
     run(KeyId.GOLD, 5.2f, "2-ready", true)
-    run(KeyId.GOLD, 12f, "3-open")
+    run(KeyId.GOLD, 27f, "3-open")
+    run(KeyId.GOLD, 27f, "4-back", back = true)
 }
 
 private fun engine(dir: File) {
@@ -129,6 +130,7 @@ private fun scene(dir: File, name: String, m: SceneModel) {
         draw(u, i, "step${i + 1}", Canvas(760, 760, V3(0.04f, 0.30f, 0.90f), V3(0f, 0.19f, 0f), 34f))
     }
     draw(0.5f, 0, "side", Canvas(760, 760, V3(0.62f, 0.38f, 0.66f), V3(0f, 0.18f, 0f), 34f))
+    draw(0.5f, 0, "back", Canvas(760, 760, V3(-0.40f, 0.34f, -0.80f), V3(0f, 0.18f, 0f), 34f))
 }
 
 private fun watch(dir: File) {

@@ -16,6 +16,7 @@ import dev.conceptlab.core.shape.Furniture
 import dev.conceptlab.core.shape.Pose
 import dev.conceptlab.core.shape.Q
 import dev.conceptlab.core.shape.V3
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -31,6 +32,7 @@ class Room(val shop: Workshop) {
     private inner class Slot(val exhibit: Exhibit) {
         val holder = Entity().named("slot_${exhibit.id}")
         val pick = Entity().named("pick_${exhibit.id}")
+        val base = Entity().named(BASE)
         var at = V3(0f, 0f, 0f)
         var scale = 0.001f
         var home = V3(0f, 0f, 0f)
@@ -39,6 +41,19 @@ class Room(val shop: Workshop) {
 
     private val slots = ArrayList<Slot>()
     private val step = Entity().named("step_group")
+    private val legs = Entity().named("legs_group")
+    private val knob = shop.own(Finish.BRASS, smooth = true)
+
+    /** Where the player has moved the table to: the middle of its top, in the room. */
+    var table = V3(0f, TABLE_Y, TABLE_Z); private set
+
+    /** How far the thing on stage is turned, in degrees, and how fast it still turns. */
+    private var yaw = 0f
+    private var spin = 0f
+    private var yawGoal: Float? = null
+
+    /** He has found out that a machine can be turned. */
+    var turnedOnce = false; private set
     val exhibits: List<Exhibit> get() = slots.map { it.exhibit }
 
     /** The thing on stage, null in the library. */
@@ -56,7 +71,6 @@ class Room(val shop: Workshop) {
     private var blink = 0f
 
     init {
-        root.place(Vector3(0f, TABLE_Y, TABLE_Z))
         root.addChild(shop.studio)
         root.addChild(shop.voice)
         root.addChild(shop.part("table_top", Furniture.top(), shop.own(Finish.ENAMEL, 0xCCC6BE).also { it.setRoughness(0.85f) }))
@@ -64,7 +78,15 @@ class Room(val shop: Workshop) {
         step.addChild(shop.part("step", Furniture.step(), Finish.WOOD))
         step.addChild(shop.part("step_trim", Furniture.stepTrim(), Finish.BRASS))
         root.addChild(step)
-        root.addChild(shop.part("table_legs", Furniture.legs(TABLE_Y), shop.own(Finish.ENAMEL, 0xCCC6BE).also { it.setRoughness(0.85f) }))
+        legs.addChild(shop.part("table_legs", Furniture.legs(TABLE_Y), shop.own(Finish.ENAMEL, 0xCCC6BE).also { it.setRoughness(0.85f) }))
+        root.addChild(legs)
+        val grip = Entity().named(KNOB)
+        grip.addChild(shop.part("knob", Furniture.knob(), knob))
+        grip.addChild(shop.part("knob_foot", Furniture.knobFoot(), Finish.WOOD))
+        shop.touchable(grip, Vector3(0.080f, 0.085f, 0.080f), Vector3(0f, 0.036f, 0f), hover = true)
+        grip.place(Furniture.KNOB.sdk())
+        root.addChild(grip)
+        stand()
         duskEntity.components.set(ModelComponent(MeshResource.createSphere(9f), dusk))
         root.addChild(duskEntity)
         val spot = Entity().named("key_light")
@@ -84,14 +106,14 @@ class Room(val shop: Workshop) {
     class Card(private val entity: Entity) {
         private var size = 0f
         private var at = LIBRARY
-        fun show(on: Boolean, beside: Exhibit?, dt: Float) {
+        fun show(on: Boolean, beside: Exhibit?, table: V3, dt: Float) {
             val goal = if (beside == null) LIBRARY else V3(-(beside.wide * beside.size / 2 + 0.20f).coerceIn(0.36f, 0.50f), 0.46f, -0.12f)
             // it goes to another place folded
             val here = (goal - at).length() < 0.01f
             size += ((if (on && here) 1f else 0f) - size) * (1f - exp(-dt * 9f))
             if (!here && size < 0.05f) at = goal
             entity.enabled = size > 0.03f && Tuning.value("words", 1f) > 0f
-            entity.place(Pose(V3(at.x, TABLE_Y + at.y, TABLE_Z + at.z), Q.y(-44f * at.x), V3(size, size, 1f)))
+            entity.place(Pose(table + at, Q.y(-44f * at.x), V3(size, size, 1f)))
         }
         private companion object { val LIBRARY = V3(0f, 0.60f, -0.22f) }
     }
@@ -105,6 +127,10 @@ class Room(val shop: Workshop) {
         s.holder.addChild(e.root)
         shop.touchable(s.pick, Vector3(e.wide + 0.02f, 0.46f, 0.30f), Vector3(0f, 0.23f, 0f), hover = false)
         s.holder.addChild(s.pick)
+        // its wooden foot: on stage he can turn the whole thing by it
+        shop.touchable(s.base, Vector3(e.wide + 0.01f, 0.032f, 0.275f), Vector3(0f, 0.014f, 0f), hover = false)
+        s.base.enabled = false
+        s.holder.addChild(s.base)
         root.addChild(s.holder)
         // the dome for new questions always stands last
         slots.add(if (slots.lastOrNull()?.exhibit?.id == ASK) slots.size - 1 else slots.size, s)
@@ -149,6 +175,7 @@ class Room(val shop: Workshop) {
         if (e === shown) return
         shown?.let { old -> old.letGo(); old.rest() }
         shown = e
+        yaw = 0f; spin = 0f; yawGoal = null; hold = Hold.NONE
         if (e != null) met = true
         e?.taken()
         Log.i(TAG, "on stage: ${e?.id ?: "library"} size ${e?.size ?: SMALL}")
@@ -163,15 +190,82 @@ class Room(val shop: Workshop) {
 
     fun tap(part: Entity?) {
         val on = shown
-        if (on == null) owner(part)?.let(::open) else on.tap(part)
+        when {
+            part?.getName() == KNOB -> Unit
+            on == null -> owner(part)?.let(::open)
+            // half round, to see its back, and round again
+            part?.getName() == BASE -> { yawGoal = if (abs(yaw) > 90f) 0f else 180f; turnedOnce = true }
+            else -> on.tap(part)
+        }
+    }
+
+    // ---- the hand ----
+
+    private enum class Hold { NONE, MACHINE, BASE, TABLE }
+    private var hold = Hold.NONE
+    private var from = V3(0f, 0f, 0f)
+    private var start = 0f
+    private var pulled = 0f
+
+    /** He takes [part] at [at], a place in the room. False when nothing there can be taken. */
+    fun grab(part: Entity?, at: V3): Boolean {
+        val on = shown
+        hold = when {
+            part?.getName() == KNOB -> { from = table; Hold.TABLE }
+            on == null -> Hold.NONE
+            part?.getName() == BASE && on.id != ASK -> { start = yaw; pulled = yaw; spin = 0f; yawGoal = null; turnedOnce = true; Hold.BASE }
+            on.take(part) -> { (Q.y(-yaw).turn(at - table) * (1f / on.size)).let { on.takenAt(it.x, it.y) }; Hold.MACHINE }
+            else -> Hold.NONE
+        }
+        return hold != Hold.NONE
+    }
+
+    /** [way]: how far his hand has gone since, in metres of the room. */
+    fun pull(way: V3) {
+        val on = shown
+        when (hold) {
+            Hold.TABLE -> { table = V3((from.x + way.x).coerceIn(-0.6f, 0.6f), (from.y + way.y).coerceIn(LOWEST, HIGHEST), (from.z + way.z).coerceIn(TABLE_Z - 0.6f, TABLE_Z + 0.35f)); stand() }
+            // its front edge stays under his hand
+            Hold.BASE -> if (on != null) pulled = start + Math.toDegrees((way.x / (on.wide * on.size / 2)).toDouble()).toFloat()
+            Hold.MACHINE -> if (on != null) (Q.y(-yaw).turn(way) * (1f / on.size)).let { on.drag(it.x, it.y, it.z) }
+            Hold.NONE -> Unit
+        }
+    }
+
+    fun release() {
+        if (hold == Hold.MACHINE) shown?.letGo()
+        if (hold == Hold.TABLE) Log.i(TAG, "table at %.2f %.2f %.2f".format(table.x, table.y, table.z))
+        hold = Hold.NONE
+    }
+
+    /** Puts the table where it belongs; its legs reach the floor at every height. */
+    private fun stand() {
+        root.place(table.sdk())
+        val long = (table.y - Furniture.LEG_TOP) / (TABLE_Y - Furniture.LEG_TOP)
+        legs.place(Pose(V3(0f, Furniture.LEG_TOP * (long - 1f), 0f), scale = V3(1f, long, 1f)))
+    }
+
+    private fun turnRound(dt: Float) {
+        val before = yaw
+        val goal = yawGoal
+        when {
+            hold == Hold.BASE -> { yaw += (pulled - yaw) * (1f - exp(-dt * 16f)); if (dt > 0f) spin += ((yaw - before) / dt - spin) * (1f - exp(-dt * 9f)) }
+            goal != null -> { yaw += (goal - yaw) * (1f - exp(-dt * 4.5f)); spin = 0f }
+            else -> {
+                yaw += spin * dt; spin *= exp(-dt * 3f)
+                // nearly to the front or to the back: it comes to rest there
+                if (abs(spin) < 12f) { spin = 0f; Math.round(yaw / 180f).let { n -> if (abs(yaw - n * 180f) < 9f) yawGoal = n * 180f } }
+            }
+        }
     }
 
     fun tick(seconds: Float) {
         Tuning.read()
         val dt = seconds * Tuning.value("speed", 1f)
         Tuning.once("open")?.let { id -> open(exhibits.firstOrNull { it.id == id }) }
-        Tuning.once("tap")?.let { name -> shown?.tap(find(shown!!.root, name)) }
+        Tuning.once("tap")?.let { name -> slots.firstOrNull { it.exhibit === shown }?.let { tap(find(it.exhibit.root, name) ?: find(it.holder, name)) } }
         Tuning.once("mark")?.let { blink = 0.7f; Log.i(TAG, "mark") }
+        turnRound(dt)
         for (s in slots) if (s.holder.enabled) { shop.quiet = s.exhibit !== shown; s.exhibit.tick(dt) }
         shop.quiet = false
         settle(dt)
@@ -204,9 +298,10 @@ class Room(val shop: Workshop) {
             s.scale += (size - s.scale) * k
             s.holder.enabled = s.scale > 0.01f
             s.pick.enabled = shown == null
+            s.base.enabled = on && s.exhibit.id != ASK
             // until he has picked something, one after another hops: take me
             val hop = if (met || on) 0f else ((idle - i * 0.45f).mod(slots.size * 0.45f + 1.6f) / 0.5f).let { if (it < 1f) 4 * it * (1 - it) else 0f }
-            s.holder.place(Pose(s.at + V3(0f, 0.022f * hop, 0f), scale = (s.scale * (1f + 0.06f * hop)).let { V3(it, it, it) }))
+            s.holder.place(Pose(s.at + V3(0f, 0.022f * hop, 0f), if (on) Q.y(yaw) else Q.NONE, scale = (s.scale * (1f + 0.06f * hop)).let { V3(it, it, it) }))
         }
         labels.forEachIndexed { i, l ->
             val s = slots.getOrNull(i)
@@ -246,6 +341,11 @@ class Room(val shop: Workshop) {
     companion object {
         const val TABLE_Y = 1.26f
         const val TABLE_Z = -1.0f
+        /** For someone who sits, and for someone tall. */
+        private const val LOWEST = 0.62f
+        private const val HIGHEST = 1.50f
+        private const val KNOB = "table_knob"
+        private const val BASE = "base"
         /** How large a thing may stand on the shelf, as a part of its size on stage. */
         const val SMALL = 0.38f
         private const val FRONT = 0.050f

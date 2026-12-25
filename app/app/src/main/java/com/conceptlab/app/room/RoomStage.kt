@@ -127,23 +127,19 @@ fun RoomStage() {
             }
         }.pointerInput(Unit) {
             var held = false
-            var x = 0f
-            var y = 0f
-            var z = 0f
+            var way = V3(0f, 0f, 0f)
             detectSpatialDragGesture(
                 ctx, TargetEntity.any(),
                 onDragStart = { at, v ->
-                    val e = room?.shown
-                    held = e?.take(v.targetEntity) == true
-                    if (held) e?.takenAt((at.x - MIDDLE_X) / PER_METRE / e.size, (MIDDLE_Y - at.y) / PER_METRE / e.size)
-                    x = 0f; y = 0f; z = 0f
-                    Log.i(TAG, "drag from ${v.targetEntity?.getName()} at ${at.x} ${at.y}: ${if (held) "held" else "not held"}")
+                    held = room?.grab(v.targetEntity, V3((at.x - VIEW_X) / PER_METRE, (VIEW_Y - at.y) / PER_METRE, at.z / PER_METRE + VIEW_Z)) == true
+                    way = V3(0f, 0f, 0f)
+                    Log.i(TAG, "drag from ${v.targetEntity?.getName()} at ${at.x} ${at.y} ${at.z}: ${if (held) "held" else "not held"}")
                 },
-                onDragEnd = { if (held) room?.shown?.letGo(); held = false; Log.i(TAG, "drag end $x $y $z") },
-                onDragCancel = { if (held) room?.shown?.letGo(); held = false },
+                onDragEnd = { room?.release(); held = false; Log.i(TAG, "drag end ${way.x} ${way.y} ${way.z}") },
+                onDragCancel = { room?.release(); held = false },
                 onDrag = { v ->
-                    x += v.dragAmount.x; y -= v.dragAmount.y; z += v.dragAmount.z
-                    if (held) room?.shown?.let { e -> (PER_METRE * e.size).let { k -> e.drag(x / k, y / k, z / k) } }
+                    way = way + V3(v.dragAmount.x, -v.dragAmount.y, v.dragAmount.z) * (1f / PER_METRE)
+                    if (held) room?.pull(way)
                 },
             )
         },
@@ -212,20 +208,22 @@ fun RoomStage() {
             if (atDome && !dome && asking is Asking.Failed) asking = Asking.Idle
             atDome = dome
             r.exhibits.firstOrNull { it is AskExhibit }?.let { d -> Tuning.question(ctx)?.let { (question, client) -> r.open(d); build(question, false, client) } }
-            val w = r.shown.let { if (it == null) Words("Concept Lab", "Pick a machine and work it with your own hand. Want another one? Click the question mark.") else it.words }
+            val w = r.shown.let { if (it == null) Words("Concept Lab", "Pick a machine and work it with your own hand. Want another one? Click the question mark.", small = "The brass knob on the right moves the table: up, down, nearer.") else it.words?.let { w -> if (r.turnedOnce || it is AskExhibit) w else w.copy(tip = "Drag its wooden base to turn it round.") } }
             if (w != words) { words = w; if (w != null) said = w; Log.i(TAG, "card ${w?.title}") }
-            r.cards["card"]?.show(w != null && !atDome, r.shown, dt)
-            r.cards["ask"]?.show(atDome, r.shown, dt)
+            r.cards["card"]?.show(w != null && !atDome, r.shown, r.table, dt)
+            r.cards["ask"]?.show(atDome, r.shown, r.table, dt)
             controls = r.shown?.let { it.controls + (BACK to { r.open(null) }) } ?: emptyList()
         }
     }
     DisposableEffect(Unit) { onDispose { running?.cancel(); room?.close(); room = null } }
 }
 
-// The view's own pixels, measured from its hits: how many make a metre, and where the middle of the table's top is.
+// The view's own pixels, measured on the emulator from hits on things whose place is known: how many make a metre, and which pixel lies
+// above the middle of the floor, on it, and how deep in the room the view itself stands.
 private const val PER_METRE = 2500f
-private const val MIDDLE_X = 1280f
-private const val MIDDLE_Y = -3405f + (1.65f - Room.TABLE_Y) * PER_METRE
+private const val VIEW_X = 1280f
+private const val VIEW_Y = -3405f + 1.65f * PER_METRE
+private const val VIEW_Z = -0.256f
 
 private fun Context.read(asset: String) = assets.open(asset).bufferedReader().use { it.readText() }
 
@@ -245,5 +243,6 @@ private fun Card(w: Words, controls: List<Pair<String, () -> Unit>>) = Column(Mo
     Line(w.body, 23)
     w.hint?.let { Line(it, 22, bold = true, color = AMBER) }
     w.small?.let { Line(it, 17) }
+    w.tip?.let { Line(it, 17) }
     Chips { for ((name, act) in controls) Chip(name, plain = name == BACK, act = act) }
 }

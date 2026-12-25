@@ -20,6 +20,15 @@ object Furniture {
     fun step(): Mesh = slab(STEP_WIDTH, STEP_DEPTH, 0.030f, STEP, 0.006f).moved(V3(0f, STEP, 0f))
     fun stepTrim(): Mesh = slab(STEP_WIDTH + 0.005f, STEP_DEPTH + 0.005f, 0.0325f, 0.006f, 0.0014f).moved(V3(0f, STEP - 0.012f, 0f))
 
+    /** A capstan at the right end of the table: who takes it moves the table. */
+    val KNOB = V3(0.665f, 0f, 0.030f)
+    fun knob(): Mesh = Shapes.turned(listOf(P2(0.027f, 0f), P2(0.027f, 0.004f), P2(0.024f, 0.007f), P2(0.0115f, 0.011f), P2(0.0095f, 0.020f), P2(0.0110f, 0.030f)) +
+        Shapes.arc(0f, 0.045f, 0.0205f, -50f, 90f, 14), steps = 40)
+    fun knobFoot(): Mesh = Shapes.turned(listOf(P2(0.036f, 0f), P2(0.036f, 0.005f), P2(0.033f, 0.008f), P2(0f, 0.008f)), steps = 40)
+
+    /** How far the top of the legs lies below the top of the table. */
+    const val LEG_TOP = THICK
+
     /** Two turned legs down to the floor, [drop] metres below the top. */
     fun legs(drop: Float): Mesh {
         val m = Mesh()
