@@ -124,5 +124,5 @@ The release APK is signed with the building machine's debug key: it is meant for
 
 ## AI tools
 
-Version 1 was written with Claude Code (Claude Sonnet 5.5), version 2 with Claude Code (Claude Opus 5.6). The bundled scenes were
-written by Claude Sonnet 5.6 as a subagent of Claude Code. The live mode is set to ask the same model through the Anthropic API. See `PROMPTLOG.md`.
+Claude Code and PICO CLI. The machines in the app are recorded answers of Claude Sonnet 5.6; the live mode is set to ask the same
+model through the Anthropic API. See `PROMPTLOG.md`.
